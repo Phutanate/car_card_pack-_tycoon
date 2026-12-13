@@ -8,6 +8,7 @@ A Roblox card-collector / pack-opening tycoon built from `game_design_document_v
 rokit install          # installs rojo 7.7.1 + selene (see rokit.toml)
 rojo plugin install    # installs the matching Studio plugin
 rojo serve             # serves on port 34873 (servePort in default.project.json)
+                       # or double-click serve.bat
 ```
 
 In Studio open **Plugins → Rojo**, set the port to `34873`, and press **Connect**.
