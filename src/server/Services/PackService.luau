@@ -265,7 +265,7 @@ local function makeHeldTool(pack, count)
 	tool:SetAttribute("PackId", pack.id)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(2.5, 0.15, 5.4) -- slim pack, same 1 : 2 shape
+	handle.Size = Vector3.new(3.4, 0.15, 5.4) -- same shape as the floor / conveyor packs
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Material = Enum.Material.SmoothPlastic

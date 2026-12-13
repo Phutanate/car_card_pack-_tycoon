@@ -6,15 +6,15 @@ local Placement = {}
 
 -- placement area on the base floor (relative to BaseFloor center)
 -- (tile centres; the zone edges stay fixed: X -48.9..42.9, Z -35.4..38.4)
-Placement.MinX = -44.9
-Placement.MaxX = 38.9
+Placement.MinX = -43.9
+Placement.MaxX = 37.9
 Placement.MinZ = -27.2
 Placement.MaxZ = 30.2
 -- floor card tile size, and its footprint (world X / Z) used for overlap checks
--- long slim pack (about 1 : 2, like a real foil pack) lying along Z
-Placement.TileX = 7.5
+-- big foil pack (about 0.6 : 1) lying along Z; 9 x 4 = 36 fit in the zone (GameData.FloorSlotsMax)
+Placement.TileX = 9.6
 Placement.TileZ = 16
-Placement.SizeX = 7.9
+Placement.SizeX = 10
 Placement.SizeZ = 16.4
 
 function Placement.toLocal(base: Model, pos: Vector3): (number, number)
@@ -56,9 +56,9 @@ function Placement.findFree(others: { { number } }): (number?, number?)
 			if not Placement.overlaps(lx, lz, others) then
 				return lx, lz
 			end
-			lz += Placement.SizeZ + 0.3
+			lz += Placement.SizeZ -- Size already includes a small gap
 		end
-		lx += Placement.SizeX + 0.4
+		lx += Placement.SizeX
 	end
 	return nil, nil
 end

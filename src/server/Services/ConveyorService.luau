@@ -86,7 +86,7 @@ local function spawnPack(player, base)
 
 	local p = Instance.new("Part")
 	p.Name = "ConveyorPack"
-	p.Size = Vector3.new(6, 13, 0.4) -- big slim foil pack standing on the belt
+	p.Size = Vector3.new(8.5, 13, 0.4) -- big foil pack standing on the belt
 	p.Anchored = true
 	p.CanCollide = false
 	p.Material = Enum.Material.SmoothPlastic

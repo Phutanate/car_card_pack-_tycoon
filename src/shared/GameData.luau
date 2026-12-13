@@ -108,7 +108,7 @@ for _, brand in GameData.Brands do
 end
 
 GameData.FloorSlotsStart = 4
-GameData.FloorSlotsMax = 40
+GameData.FloorSlotsMax = 36 -- how many floor packs fit in a lot (see Placement)
 GameData.HotbarSize = 9
 GameData.DeckSize = 10
 GameData.StartingCash = 300
