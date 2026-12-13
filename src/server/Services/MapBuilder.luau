@@ -268,21 +268,47 @@ local function buildBase(index, side, z)
 		t.Parent = zoneGui
 	end
 
-	-- Upgrade station at the front corner
-	local upg = part({ Name = "UpgradeStation", Size = Vector3.new(8, 1, 8), Position = Vector3.new(side * 106, 1.5, z - 37), Material = Enum.Material.Neon, Color = Theme.Green, Parent = base })
-	local upgSignPos = upg.Position + Vector3.new(0, 6, 0)
-	local upgSign = part({ Name = "UpgradeSign", Size = Vector3.new(8, 3, 0.3), CFrame = CFrame.lookAt(upgSignPos, upgSignPos + Vector3.new(-side, 0, 0)), Transparency = 1, CanCollide = false, Parent = base })
-	sign(upgSign, Enum.NormalId.Front, "UPGRADES", Theme.Green, 30)
-	sign(upgSign, Enum.NormalId.Back, "UPGRADES", Theme.Green, 30)
-	prompt(upg, "Upgrades", "Base", Enum.KeyCode.E, "UpgradePrompt")
-
-	-- Card grading station (next to upgrades)
-	local grade = part({ Name = "GradingStation", Size = Vector3.new(6, 1, 6), Position = Vector3.new(side * 106, 1.5, z - 27), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = base })
-	local gradeSignPos = grade.Position + Vector3.new(0, 5, 0)
-	local gradeSign = part({ Name = "GradingSign", Size = Vector3.new(7, 2.5, 0.3), CFrame = CFrame.lookAt(gradeSignPos, gradeSignPos + Vector3.new(-side, 0, 0)), Transparency = 1, CanCollide = false, Parent = base })
-	sign(gradeSign, Enum.NormalId.Front, "CARD GRADING", Theme.Purple, 30)
-	sign(gradeSign, Enum.NormalId.Back, "CARD GRADING", Theme.Purple, 30)
-	prompt(grade, "Grade Cards", "Re-roll mutations", Enum.KeyCode.E, "GradingPrompt")
+	-- Station consoles along the side wall opposite the conveyor, facing into the pit
+	local function console(name, u, color, title, icon)
+		local pos = Vector3.new(side * u, 1, z - 36)
+		local cf = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+		local body = part({ Name = name, Size = Vector3.new(6, 4.5, 3), CFrame = cf * CFrame.new(0, 2.25, 0), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(24, 26, 36), Parent = base })
+		part({ Name = name .. "Glow", Size = Vector3.new(6.4, 0.3, 3.4), CFrame = cf * CFrame.new(0, 0.15, 0), Material = Enum.Material.Neon, Color = color, CanCollide = false, Parent = base })
+		part({ Name = name .. "Stripe", Size = Vector3.new(6.05, 0.4, 3.05), CFrame = cf * CFrame.new(0, 3.2, 0), Material = Enum.Material.Neon, Color = color, CanCollide = false, Parent = base })
+		-- slanted screen on top, tilted toward the player
+		local screen = part({ Name = name .. "Screen", Size = Vector3.new(5.6, 0.3, 3.2), CFrame = cf * CFrame.new(0, 4.75, -0.2) * CFrame.Angles(math.rad(-35), 0, 0), Material = Enum.Material.Glass, Color = Color3.fromRGB(10, 12, 20), Parent = base })
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Top
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 40
+		sg.LightInfluence = 0
+		sg.Parent = screen
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.fromRGB(10, 14, 26)
+		bg.BorderSizePixel = 0
+		bg.Parent = sg
+		local st = Instance.new("UIStroke")
+		st.Thickness = 6
+		st.Color = color
+		st.Parent = bg
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(0.9, 0.8)
+		t.Position = UDim2.fromScale(0.05, 0.1)
+		t.Font = Theme.Font
+		t.TextScaled = true
+		t.Text = icon
+		t.TextColor3 = color
+		t.Parent = bg
+		-- tall back panel with a glowing marquee
+		part({ Name = name .. "Trim", Size = Vector3.new(6.4, 6.4, 0.4), CFrame = cf * CFrame.new(0, 7.2, 1.75), Material = Enum.Material.Neon, Color = color, CanCollide = false, Parent = base })
+		local panel = part({ Name = name .. "Panel", Size = Vector3.new(6, 6, 0.6), CFrame = cf * CFrame.new(0, 7.2, 1.4), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(16, 18, 28), Parent = base })
+		sign(panel, Enum.NormalId.Front, title, color, 30)
+		return body
+	end
+	prompt(console("UpgradeStation", 108, Theme.Green, "UPGRADES", "⬆"), "Upgrades", "Base", Enum.KeyCode.E, "UpgradePrompt")
+	prompt(console("GradingStation", 117, Theme.Purple, "CARD GRADING", "★"), "Grade Cards", "Re-roll mutations", Enum.KeyCode.E, "GradingPrompt")
 
 	-- Cash collect pad: income piles up here until the owner steps on it
 	local collect = part({ Name = "CollectPad", Size = Vector3.new(9, 0.6, 9), Position = Vector3.new(side * 106, 1.3, z + 22), Material = Enum.Material.Neon, Color = Theme.Green, Parent = base })
