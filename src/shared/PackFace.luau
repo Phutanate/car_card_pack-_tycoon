@@ -28,7 +28,7 @@ local function face(part, normal, pack)
 	local crimpColor = pack.kind == "Gold" and Theme.Gold
 		or pack.kind == "Diamond" and Theme.Cyan
 		or pack.color:Lerp(Color3.new(1, 1, 1), 0.35)
-	local TEETH = 12
+	local TEETH = 8
 	local EDGE = 0.035 -- distance of the tooth tips' centre line from the top / bottom
 	local BAND = 0.07
 	for _, top in { true, false } do

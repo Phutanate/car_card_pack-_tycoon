@@ -261,11 +261,11 @@ local function makeHeldTool(pack, count)
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
 	tool.ToolTip = pack.name
-	tool.Grip = CFrame.new(0, -1.2, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	tool.Grip = CFrame.new(0, -1.6, 0) * CFrame.Angles(math.rad(-90), 0, 0)
 	tool:SetAttribute("PackId", pack.id)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(2.4, 0.15, 3.2)
+	handle.Size = Vector3.new(1.9, 0.15, 4) -- slim pack, same 1 : 2 shape
 	handle.CanCollide = false
 	handle.Massless = true
 	handle.Material = Enum.Material.SmoothPlastic

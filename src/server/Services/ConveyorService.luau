@@ -80,13 +80,13 @@ local function spawnPack(player, base)
 	local belt = base.Conveyor
 	local half = belt.Size.Z / 2 - 2
 	-- belt's local +Z end is the entrance, -Z end is by the showcase
-	local startPos = (belt.CFrame * CFrame.new(0, 4.8, half)).Position
-	local endPos = (belt.CFrame * CFrame.new(0, 4.8, -half)).Position
+	local startPos = (belt.CFrame * CFrame.new(0, 5.4, half)).Position
+	local endPos = (belt.CFrame * CFrame.new(0, 5.4, -half)).Position
 	local facing = Vector3.new(0, 0, -1) -- toward the middle of the base
 
 	local p = Instance.new("Part")
 	p.Name = "ConveyorPack"
-	p.Size = Vector3.new(6, 8.4, 0.4) -- big card, standing on the belt
+	p.Size = Vector3.new(4.4, 9.6, 0.4) -- big slim foil pack standing on the belt
 	p.Anchored = true
 	p.CanCollide = false
 	p.Material = Enum.Material.SmoothPlastic
@@ -107,7 +107,7 @@ local function spawnPack(player, base)
 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(160, 75)
-	bb.StudsOffset = Vector3.new(0, 6.5, 0)
+	bb.StudsOffset = Vector3.new(0, 7.5, 0)
 	bb.MaxDistance = 70
 	bb.Parent = p
 	local tierText = pack.kind == "Standard" and ("TIER " .. pack.brandIndex) or string.upper(pack.kind)
