@@ -6,16 +6,16 @@ local Placement = {}
 
 -- placement area on the base floor (relative to BaseFloor center)
 -- (tile centres; the zone edges stay fixed: X -48.9..42.9, Z -35.4..38.4)
-Placement.MinX = -46.1
-Placement.MaxX = 40.1
-Placement.MinZ = -29.2
-Placement.MaxZ = 32.2
+Placement.MinX = -44.9
+Placement.MaxX = 38.9
+Placement.MinZ = -27.2
+Placement.MaxZ = 30.2
 -- floor card tile size, and its footprint (world X / Z) used for overlap checks
 -- long slim pack (about 1 : 2, like a real foil pack) lying along Z
-Placement.TileX = 5.5
-Placement.TileZ = 12
-Placement.SizeX = 5.9
-Placement.SizeZ = 12.4
+Placement.TileX = 7.5
+Placement.TileZ = 16
+Placement.SizeX = 7.9
+Placement.SizeZ = 16.4
 
 function Placement.toLocal(base: Model, pos: Vector3): (number, number)
 	local floor = base:FindFirstChild("BaseFloor") :: BasePart
