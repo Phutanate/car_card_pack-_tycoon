@@ -227,11 +227,11 @@ function BaseService.renderZone(base, session)
 	end
 	local plaque = base:FindFirstChild("OwnerSign")
 	if plaque then
-		ensurePlaqueText(plaque).Text = player and (player.DisplayName .. "'s PIT " .. index) or ("PIT " .. index .. " — FREE")
+		ensurePlaqueText(plaque).Text = player and (player.DisplayName .. "'s LOT " .. index) or ("LOT " .. index .. " — FREE")
 	end
 	local conveyorText = ownerLabel(base:FindFirstChild("ConveyorSign"))
 	if conveyorText then
-		conveyorText.Text = player and (string.upper(player.DisplayName) .. "'S CONVEYOR") or ("PIT " .. index .. " CONVEYOR")
+		conveyorText.Text = player and (string.upper(player.DisplayName) .. "'S CONVEYOR") or ("LOT " .. index .. " CONVEYOR")
 	end
 end
 local renderPads = BaseService.renderZone

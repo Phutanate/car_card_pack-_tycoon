@@ -403,7 +403,7 @@ function PackService.place(player, packId, pos)
 	if typeof(pos) == "Vector3" then
 		lx, lz = Placement.toLocal(base, pos)
 		if math.abs(pos.Y - base.BaseFloor.Position.Y) > 8 or not Placement.inZone(lx, lz) then
-			return { ok = false, err = "Place packs inside the green area of your own pit" }
+			return { ok = false, err = "Place packs in the parking stalls of your own lot" }
 		end
 		if Placement.overlaps(lx, lz, spots) then
 			return { ok = false, err = "Too close to another pack" }
