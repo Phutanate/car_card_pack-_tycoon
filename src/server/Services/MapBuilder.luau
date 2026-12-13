@@ -404,9 +404,11 @@ local function buildBase(index, side, z)
 		part({ Name = "BillboardLeg", Size = Vector3.new(1.6, 37, 1.6), CFrame = wall.CFrame * CFrame.new(dv, -1.5, 2.6), Material = Enum.Material.Metal, Color = Color3.fromRGB(80, 82, 90), Parent = base })
 	end
 	end
-	for _, info in { { "PrevPage", -1, "<" }, { "NextPage", 1, ">" } } do
-		local p = part({ Name = info[1], Size = Vector3.new(5, 9, 1), CFrame = wall.CFrame * CFrame.new(info[2] * 39, -4, -1), Material = Enum.Material.Neon, Color = Theme.White, Parent = base })
-		sign(p, Enum.NormalId.Front, info[3], Theme.Black, 30)
+	-- page buttons: the wall faces the lot, so its +X is on the viewer's LEFT
+	for _, info in { { "PrevPage", 1, "<" }, { "NextPage", -1, ">" } } do
+		local p = part({ Name = info[1], Size = Vector3.new(5, 9, 1), CFrame = wall.CFrame * CFrame.new(info[2] * 39, -4, -1), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(16, 18, 28), Parent = base })
+		part({ Name = info[1] .. "Trim", Size = Vector3.new(5.6, 9.6, 0.6), CFrame = p.CFrame * CFrame.new(0, 0, 0.4), Material = Enum.Material.Neon, Color = Theme.Gold, CanCollide = false, CanQuery = false, Parent = base })
+		sign(p, Enum.NormalId.Front, info[3], Theme.Gold, 30)
 		local cd = Instance.new("ClickDetector")
 		cd.MaxActivationDistance = 50
 		cd.Parent = p
