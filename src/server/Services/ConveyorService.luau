@@ -1,5 +1,5 @@
 --!nonstrict
--- Conveyor: packs ride along the belt in front of each occupied base. Only the base owner can buy them.
+-- Conveyor: each base has its own belt along its side wall. Only the base owner sees and buys its packs.
 -- Conveyor Speed x2 doubles the flow; Auto-Buy buys packs at or above the chosen brand when affordable.
 
 local TweenService = game:GetService("TweenService")
@@ -78,17 +78,19 @@ local function spawnPack(player, base)
 	local pack = GameData.Packs[packId]
 	local belt = base.Conveyor
 	local half = belt.Size.Z / 2 - 2
-	local startPos = belt.Position + Vector3.new(0, 3.2, -half)
-	local endPos = belt.Position + Vector3.new(0, 3.2, half)
+	-- belt's local +Z end is the entrance, -Z end is by the showcase
+	local startPos = (belt.CFrame * CFrame.new(0, 2.8, half)).Position
+	local endPos = (belt.CFrame * CFrame.new(0, 2.8, -half)).Position
+	local facing = Vector3.new(0, 0, -1) -- toward the middle of the base
 
 	local p = Instance.new("Part")
 	p.Name = "ConveyorPack"
-	p.Size = Vector3.new(0.8, 4.5, 3.2)
+	p.Size = Vector3.new(3.2, 4.5, 0.8)
 	p.Anchored = true
 	p.CanCollide = false
 	p.Material = Enum.Material.Neon
 	p.Color = pack.color
-	p.CFrame = CFrame.new(startPos)
+	p.CFrame = CFrame.lookAt(startPos, startPos + facing)
 	p:SetAttribute("OwnerUserId", player.UserId)
 	p:SetAttribute("PackId", packId)
 
@@ -147,7 +149,7 @@ local function spawnPack(player, base)
 		return f
 	end)()
 
-	local tween = TweenService:Create(p, TweenInfo.new(TRAVEL_TIME, Enum.EasingStyle.Linear), { CFrame = CFrame.new(endPos) })
+	local tween = TweenService:Create(p, TweenInfo.new(TRAVEL_TIME, Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(endPos, endPos + facing) })
 	tween:Play()
 	tween.Completed:Connect(function()
 		if p.Parent then

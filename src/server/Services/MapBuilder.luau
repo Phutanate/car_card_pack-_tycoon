@@ -4,13 +4,14 @@
 --   and the central hub (Card Market, Plaza with leaderboards, Speed Dungeon) in the middle.
 
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
+local Placement = require(game:GetService("ReplicatedStorage").Shared.Placement)
 
 local MapBuilder = {}
 
 MapBuilder.BASES_PER_SIDE = 4
 MapBuilder.BASE_SPACING = 90
 MapBuilder.BASE_WIDTH = 84
-MapBuilder.CONVEYOR_X = 88
+
 
 local map
 
@@ -214,13 +215,13 @@ local function buildBase(index, side, z)
 
 	-- Two display pedestals: Favorite & Best
 	for _, info in { { "FavoritePedestal", -1, "FAVORITE" }, { "BestPedestal", 1, "BEST" } } do
-		local pz = z + info[2] * 34
-		local pedPos = Vector3.new(side * 172, 1, pz)
+		local pz = z - 33 -- both pedestals stand along the side opposite the conveyor
+		local pedPos = Vector3.new(side * (info[2] < 0 and 164 or 182), 1, pz)
 		part({ Name = info[1] .. "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 12, 12), CFrame = CFrame.new(pedPos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
 		local panelPos = pedPos + Vector3.new(0, 10, 0)
-		local panel = part({ Name = info[1], Size = Vector3.new(10, 14, 0.5), CFrame = CFrame.lookAt(panelPos, panelPos + Vector3.new(-side, 0, 0)), Transparency = 1, CanCollide = false, Parent = base })
+		local panel = part({ Name = info[1], Size = Vector3.new(10, 14, 0.5), CFrame = CFrame.lookAt(panelPos, Vector3.new(side * 120, panelPos.Y, z)), Transparency = 1, CanCollide = false, Parent = base })
 		local titlePos = panelPos + Vector3.new(0, 8.5, 0)
-		local title = part({ Name = info[1] .. "Title", Size = Vector3.new(10, 2, 0.3), CFrame = CFrame.lookAt(titlePos, titlePos + Vector3.new(-side, 0, 0)), Transparency = 1, CanCollide = false, Parent = base })
+		local title = part({ Name = info[1] .. "Title", Size = Vector3.new(10, 2, 0.3), CFrame = CFrame.lookAt(titlePos, Vector3.new(side * 120, titlePos.Y, z)), Transparency = 1, CanCollide = false, Parent = base })
 		sign(title, Enum.NormalId.Front, info[3], Theme.Gold, 30)
 		if info[1] == "BestPedestal" then
 			local btnPos = pedPos + Vector3.new(-side * 7, 2, 0)
@@ -233,14 +234,17 @@ local function buildBase(index, side, z)
 	end
 
 	-- Free placement zone: drop packs anywhere inside the dashed box
-	local zoneCx = side * (150 + (-36 + 12) / 2)
-	local zone = part({ Name = "PlaceZone", Size = Vector3.new(48 + 6, 0.1, 74 + 7), Position = Vector3.new(zoneCx, 1.03, z), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(25, 120, 60), Transparency = 0.75, CanCollide = false, Parent = base })
+	local zw = Placement.MaxX - Placement.MinX + Placement.SizeX
+	local zd = Placement.MaxZ - Placement.MinZ + Placement.SizeZ
+	local zoneCx = side * (150 + (Placement.MinX + Placement.MaxX) / 2)
+	local zoneCz = z + (Placement.MinZ + Placement.MaxZ) / 2
+	local zone = part({ Name = "PlaceZone", Size = Vector3.new(zw, 0.1, zd), Position = Vector3.new(zoneCx, 1.03, zoneCz), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(25, 120, 60), Transparency = 0.75, CanCollide = false, Parent = base })
 	zone.CastShadow = false
 	for _, dz in { -1, 1 } do
-		part({ Name = "ZoneEdge", Size = Vector3.new(54, 0.12, 0.5), Position = Vector3.new(zoneCx, 1.06, z + dz * 40.5), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
+		part({ Name = "ZoneEdge", Size = Vector3.new(zw, 0.12, 0.5), Position = Vector3.new(zoneCx, 1.06, zoneCz + dz * zd / 2), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
 	end
-	for _, dx in { -27, 27 } do
-		part({ Name = "ZoneEdge", Size = Vector3.new(0.5, 0.12, 81), Position = Vector3.new(zoneCx + dx, 1.06, z), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
+	for _, dx in { -1, 1 } do
+		part({ Name = "ZoneEdge", Size = Vector3.new(0.5, 0.12, zd), Position = Vector3.new(zoneCx + dx * zw / 2, 1.06, zoneCz), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
 	end
 	local zoneGui = Instance.new("BillboardGui")
 	zoneGui.Name = "ZoneGui"
@@ -281,7 +285,7 @@ local function buildBase(index, side, z)
 	prompt(grade, "Grade Cards", "Re-roll mutations", Enum.KeyCode.E, "GradingPrompt")
 
 	-- Cash collect pad: income piles up here until the owner steps on it
-	local collect = part({ Name = "CollectPad", Size = Vector3.new(9, 0.6, 9), Position = Vector3.new(side * 106, 1.3, z + 36), Material = Enum.Material.Neon, Color = Theme.Green, Parent = base })
+	local collect = part({ Name = "CollectPad", Size = Vector3.new(9, 0.6, 9), Position = Vector3.new(side * 106, 1.3, z + 22), Material = Enum.Material.Neon, Color = Theme.Green, Parent = base })
 	local collectGui = Instance.new("BillboardGui")
 	collectGui.Name = "CollectGui"
 	collectGui.Size = UDim2.fromOffset(220, 70)
@@ -305,16 +309,16 @@ local function buildBase(index, side, z)
 	end
 
 	-- Open-all pad: step on it to open every ready pack
-	local openAll = part({ Name = "OpenAllPad", Size = Vector3.new(7, 0.6, 7), Position = Vector3.new(side * 106, 1.3, z + 25), Material = Enum.Material.Neon, Color = Theme.Cyan, Parent = base })
+	local openAll = part({ Name = "OpenAllPad", Size = Vector3.new(7, 0.6, 7), Position = Vector3.new(side * 106, 1.3, z + 12), Material = Enum.Material.Neon, Color = Theme.Cyan, Parent = base })
 	local oaPos = openAll.Position + Vector3.new(0, 4.5, 0)
 	local oaSign = part({ Name = "OpenAllSign", Size = Vector3.new(8, 2.2, 0.3), CFrame = CFrame.lookAt(oaPos, oaPos + Vector3.new(-side, 0, 0)), Transparency = 1, CanCollide = false, Parent = base })
 	sign(oaSign, Enum.NormalId.Front, "OPEN ALL PACKS", Theme.Cyan, 30)
 	sign(oaSign, Enum.NormalId.Back, "OPEN ALL PACKS", Theme.Cyan, 30)
 
 	-- Free reward stand (in front of the showcase)
-	local gift = part({ Name = "FreeReward", Size = Vector3.new(4, 4, 4), Position = Vector3.new(side * 164, 3, z), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+	local gift = part({ Name = "FreeReward", Size = Vector3.new(4, 4, 4), Position = Vector3.new(side * 106, 3, z + 35), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
 	part({ Name = "FreeRewardRibbon", Size = Vector3.new(4.2, 4.2, 0.8), Position = gift.Position, Material = Enum.Material.Neon, Color = Theme.Red, CanCollide = false, Parent = base })
-	part({ Name = "FreeRewardBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 8, 8), CFrame = CFrame.new(gift.Position.X, 1.2, z) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = base })
+	part({ Name = "FreeRewardBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 8, 8), CFrame = CFrame.new(gift.Position.X, 1.2, gift.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = base })
 	local giftGui = Instance.new("BillboardGui")
 	giftGui.Name = "RewardGui"
 	giftGui.Size = UDim2.fromOffset(180, 56)
@@ -343,55 +347,60 @@ local function buildBase(index, side, z)
 	local sp = part({ Name = "SpawnPoint", Size = Vector3.new(1, 1, 1), CFrame = CFrame.lookAt(spawnPos, spawnPos + Vector3.new(side, 0, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = base })
 	sp:SetAttribute("Zone", "Base")
 
-	-- This base's own conveyor: a separate belt with end bumpers and an owner sign (not shared)
-	local BELT_LEN = MapBuilder.BASE_WIDTH - 12
-	local belt = part({ Name = "Conveyor", Size = Vector3.new(8, 1, BELT_LEN), Position = Vector3.new(side * MapBuilder.CONVEYOR_X, 1, z), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(45, 48, 60), Parent = base })
+	-- This base's own conveyor, inside the pit along one side wall. Packs ride from the entrance
+	-- toward the showcase and face the middle of the base.
+	local BELT_LEN = 74
+	local beltCenter = Vector3.new(side * 151, 1, z + 35)
+	local belt = part({ Name = "Conveyor", Size = Vector3.new(8, 1, BELT_LEN), CFrame = CFrame.lookAt(beltCenter, beltCenter + Vector3.new(side, 0, 0)), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(45, 48, 60), Parent = base })
 	for _, dx in { -4.3, 4.3 } do
-		part({ Name = "Rail", Size = Vector3.new(0.6, 1.6, BELT_LEN), Position = belt.Position + Vector3.new(dx, 0.6, 0), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+		part({ Name = "Rail", Size = Vector3.new(0.6, 1.6, BELT_LEN), CFrame = belt.CFrame * CFrame.new(dx, 0.6, 0), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
 	end
-	-- white chevrons painted on the belt, pointing in the travel direction (+Z)
+	-- white chevrons pointing in the travel direction
 	for dz = -BELT_LEN / 2 + 4, BELT_LEN / 2 - 4, 8 do
 		for _, dx in { -1, 1 } do
-			local c = part({ Name = "Chevron", Size = Vector3.new(0.5, 0.1, 3), CFrame = CFrame.new(belt.Position + Vector3.new(dx * 1.1, 0.55, dz)) * CFrame.Angles(0, math.rad(dx * 40), 0), Material = Enum.Material.Neon, Color = Theme.White, CanCollide = false, CanQuery = false, Parent = base })
+			local c = part({ Name = "Chevron", Size = Vector3.new(0.5, 0.1, 3), CFrame = belt.CFrame * CFrame.new(dx * 1.1, 0.55, dz) * CFrame.Angles(0, math.rad(dx * 40), 0), Material = Enum.Material.Neon, Color = Theme.White, CanCollide = false, CanQuery = false, Parent = base })
 			c.CastShadow = false
 		end
 	end
-	-- pack tier gate at the start of the belt
-	local gatePos = belt.Position + Vector3.new(0, 9, -BELT_LEN / 2 + 2)
-	local gate = part({ Name = "TierGate", Size = Vector3.new(10, 6, 0.4), CFrame = CFrame.lookAt(gatePos, gatePos + Vector3.new(-side, 0, 0)), Color = Theme.Panel, CanCollide = false, Parent = base })
-	local gateGui = Instance.new("SurfaceGui")
-	gateGui.Face = Enum.NormalId.Front
-	gateGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gateGui.PixelsPerStud = 30
-	gateGui.LightInfluence = 0
-	gateGui.Parent = gate
-	for i, info in { { "PACK TIERS", Theme.White }, { "GOLD  —  Gold+ card", Theme.Gold }, { "DIAMOND  —  Diamond+ card", Theme.Cyan } } do
-		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(1, 1 / 3)
-		t.Position = UDim2.fromScale(0, (i - 1) / 3)
-		t.Font = Theme.Font
-		t.TextScaled = true
-		t.Text = info[1]
-		t.TextColor3 = info[2]
-		local s = Instance.new("UIStroke")
-		s.Thickness = 2
-		s.Parent = t
-		t.Parent = gateGui
-	end
-	-- end bumpers so each belt reads as its own
+	-- end bumpers
 	for _, dz in { -1, 1 } do
-		part({ Name = "BeltBumper", Size = Vector3.new(10, 2.4, 1.2), Position = belt.Position + Vector3.new(0, 0.9, dz * (BELT_LEN / 2 + 0.6)), Material = Enum.Material.SmoothPlastic, Color = dz < 0 and KERB_RED or KERB_WHITE, Parent = base })
+		part({ Name = "BeltBumper", Size = Vector3.new(10, 2.4, 1.2), CFrame = belt.CFrame * CFrame.new(0, 0.9, dz * (BELT_LEN / 2 + 0.6)), Material = Enum.Material.SmoothPlastic, Color = dz > 0 and KERB_RED or KERB_WHITE, Parent = base })
 	end
-	-- owner sign over the belt
-	local ownerPos = belt.Position + Vector3.new(0, 9, 0)
-	local ownerBoard = part({ Name = "ConveyorSign", Size = Vector3.new(14, 3, 0.4), CFrame = CFrame.lookAt(ownerPos, ownerPos + Vector3.new(-side, 0, 0)), Color = Theme.Panel, CanCollide = false, Parent = base })
+	-- floating pack-tier signs with light beams above the belt
+	for i, info in { { "STANDARD", "any card", Theme.Green }, { "GOLD  x5 $", "Gold+ card", Theme.Gold }, { "DIAMOND  x20 $", "Diamond+ card", Theme.Cyan } } do
+		local pos = Vector3.new(side * (125 + (i - 1) * 25), 15, z + 35)
+		local board = part({ Name = "TierSign", Size = Vector3.new(12, 4, 0.3), CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, -1)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = base })
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.LightInfluence = 0
+		gui.Parent = board
+		for row, text in { info[1], info[2] } do
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency = 1
+			t.Size = UDim2.fromScale(1, row == 1 and 0.6 or 0.4)
+			t.Position = UDim2.fromScale(0, row == 1 and 0 or 0.6)
+			t.Font = Theme.Font
+			t.TextScaled = true
+			t.Text = text
+			t.TextColor3 = row == 1 and info[3] or Theme.White
+			local s = Instance.new("UIStroke")
+			s.Thickness = 2
+			s.Parent = t
+			t.Parent = gui
+		end
+		local beam = part({ Name = "TierBeam", Size = Vector3.new(2.2, 12, 2.2), Position = Vector3.new(pos.X, 7, z + 39.3), Material = Enum.Material.Neon, Color = info[3], Transparency = 0.6, CanCollide = false, CanQuery = false, Parent = base })
+		beam.CastShadow = false
+	end
+	-- owner sign over the belt entrance, facing the pit lane
+	local ownerPos = Vector3.new(side * 112, 9, z + 35)
+	local ownerBoard = part({ Name = "ConveyorSign", Size = Vector3.new(12, 3, 0.4), CFrame = CFrame.lookAt(ownerPos, ownerPos + Vector3.new(-side, 0, 0)), Color = Theme.Panel, CanCollide = false, Parent = base })
 	local _, ownerText = sign(ownerBoard, Enum.NormalId.Front, "PIT " .. index .. " CONVEYOR", Theme.Gold, 30)
 	ownerText.Name = "OwnerText"
-	for _, dz in { -6.6, 6.6 } do
-		part({ Name = "ConveyorSignPost", Size = Vector3.new(0.4, 8, 0.4), Position = belt.Position + Vector3.new(side * 4.6, 4, dz), Material = Enum.Material.Metal, Color = Color3.fromRGB(80, 80, 88), Parent = base })
+	for _, dz in { -5.6, 5.6 } do
+		part({ Name = "ConveyorSignPost", Size = Vector3.new(0.4, 8, 0.4), Position = Vector3.new(side * 112, 4, z + 35 + dz), Material = Enum.Material.Metal, Color = Color3.fromRGB(80, 80, 88), Parent = base })
 	end
-
 	return base
 end
 

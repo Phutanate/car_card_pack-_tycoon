@@ -530,7 +530,8 @@ function PackService.start()
 		-- respawn persisted floor packs (they keep hatching while you're offline)
 		for key, entry in session.data.floor do
 			if GameData.Packs[entry.pack] then
-				if not entry.lx then -- saves from the fixed-pad version: give them a free spot
+				if not entry.lx or not Placement.inZone(entry.lx, entry.lz) then -- old saves / old zone: move to a free spot
+					entry.lx, entry.lz = nil, nil
 					entry.lx, entry.lz = Placement.findFree(placedSpots(session.data))
 					entry.lx, entry.lz = entry.lx or 0, entry.lz or 0
 				end

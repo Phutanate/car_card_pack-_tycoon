@@ -216,10 +216,10 @@ local function writeScores()
 		local income = math.min(MAX_SAFE, math.floor(Formulas.income(s.data, s.passes)))
 		local best = s.data.stats.dungeonBest or 0
 		if incomeStore then
-			pcall(incomeStore.SetAsync, incomeStore, key, income, { player.UserId })
+			pcall(incomeStore.SetAsync, incomeStore, key, income)
 		end
 		if dungeonStore then
-			pcall(dungeonStore.SetAsync, dungeonStore, key, best, { player.UserId })
+			pcall(dungeonStore.SetAsync, dungeonStore, key, best)
 		end
 	end
 end

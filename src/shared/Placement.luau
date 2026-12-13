@@ -6,9 +6,9 @@ local Placement = {}
 
 -- placement area on the base floor (relative to BaseFloor center)
 Placement.MinX = -36
-Placement.MaxX = 12
-Placement.MinZ = -37
-Placement.MaxZ = 37
+Placement.MaxX = 24
+Placement.MinZ = -23
+Placement.MaxZ = 26
 -- tile footprint (world X / Z) used for overlap checks
 Placement.SizeX = 5.8
 Placement.SizeZ = 6.8
