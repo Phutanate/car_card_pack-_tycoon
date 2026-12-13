@@ -98,6 +98,7 @@ function PackService.givePack(player, packId, amount)
 	end
 	data.packs[packId] = (data.packs[packId] or 0) + (amount or 1)
 	DataService.markDirty(player)
+	PackService.refreshHeld(player)
 	return true
 end
 
@@ -126,23 +127,59 @@ local function spawnFloorModel(player, slot, entry)
 	end
 	local pack = GameData.Packs[entry.pack]
 	local side = base:GetAttribute("Side")
+	-- The pack lies flat on its pad as a big card tile
 	local p = Instance.new("Part")
 	p.Name = "Pack" .. slot
 	p.Anchored = true
 	p.CanCollide = false
-	p.Size = Vector3.new(3.5, 5, 0.8)
-	p.Material = Enum.Material.Neon
+	p.Size = Vector3.new(5.6, 0.3, 6.6)
+	p.Material = Enum.Material.SmoothPlastic
 	p.Color = pack.color
-	p.CFrame = CFrame.lookAt(pad.Position + Vector3.new(0, 3, 0), pad.Position + Vector3.new(0, 3, 0) + Vector3.new(-side, 0, 0))
+	p.CFrame = CFrame.lookAt(pad.Position + Vector3.new(0, 0.4, 0), pad.Position + Vector3.new(0, 0.4, 0) + Vector3.new(-side, 0, 0)) * CFrame.Angles(0, math.rad(90), 0)
 	p:SetAttribute("OwnerUserId", player.UserId)
 	p:SetAttribute("Slot", slot)
 	p:SetAttribute("PackId", entry.pack)
 	p:SetAttribute("ReadyAt", entry.readyAt)
+	p:SetAttribute("Duration", entry.duration or math.max(1, entry.readyAt - now()))
 	p:SetAttribute("Potions", entry.potions or 0)
 
+	-- card face on top
+	local face = Instance.new("SurfaceGui")
+	face.Face = Enum.NormalId.Top
+	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	face.PixelsPerStud = 30
+	face.LightInfluence = 0.3
+	face.Parent = p
+	local faceBg = Instance.new("Frame")
+	faceBg.Size = UDim2.fromScale(1, 1)
+	faceBg.BackgroundColor3 = pack.color
+	faceBg.BorderSizePixel = 0
+	faceBg.Parent = face
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(60, 60, 60))
+	grad.Rotation = 90
+	grad.Parent = faceBg
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 6
+	stroke.Color = pack.kind == "Diamond" and Theme.Cyan or pack.kind == "Gold" and Theme.Gold or Color3.new(1, 1, 1)
+	stroke.Parent = faceBg
+	local faceText = Instance.new("TextLabel")
+	faceText.BackgroundTransparency = 1
+	faceText.Size = UDim2.fromScale(0.9, 0.5)
+	faceText.Position = UDim2.fromScale(0.05, 0.25)
+	faceText.Font = Theme.Font
+	faceText.TextScaled = true
+	faceText.Text = "🏁\n" .. string.upper(pack.brand)
+	faceText.TextColor3 = Theme.White
+	local fs = Instance.new("UIStroke")
+	fs.Thickness = 3
+	fs.Parent = faceText
+	faceText.Parent = faceBg
+
+	-- floating name, countdown and progress bar
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "PackGui"
-	bb.Size = UDim2.fromOffset(140, 50)
+	bb.Size = UDim2.fromOffset(150, 62)
 	bb.StudsOffset = Vector3.new(0, 4, 0)
 	bb.MaxDistance = 60
 	bb.Parent = p
@@ -150,8 +187,8 @@ local function spawnFloorModel(player, slot, entry)
 		local t = Instance.new("TextLabel")
 		t.Name = info[1]
 		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(1, 0.5)
-		t.Position = UDim2.fromScale(0, (i - 1) * 0.5)
+		t.Size = UDim2.fromScale(1, 0.38)
+		t.Position = UDim2.fromScale(0, (i - 1) * 0.38)
 		t.Font = Theme.Font
 		t.TextScaled = true
 		t.Text = info[2]
@@ -161,6 +198,24 @@ local function spawnFloorModel(player, slot, entry)
 		s.Parent = t
 		t.Parent = bb
 	end
+	local barBg = Instance.new("Frame")
+	barBg.Name = "Bar"
+	barBg.Size = UDim2.fromScale(0.9, 0.16)
+	barBg.Position = UDim2.fromScale(0.05, 0.8)
+	barBg.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	barBg.BorderSizePixel = 0
+	barBg.Parent = bb
+	local barCorner = Instance.new("UICorner")
+	barCorner.CornerRadius = UDim.new(0.5, 0)
+	barCorner.Parent = barBg
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = Theme.Cyan
+	fill.BorderSizePixel = 0
+	fill.Parent = barBg
+	local fillCorner = barCorner:Clone()
+	fillCorner.Parent = fill
 
 	local openPrompt = Instance.new("ProximityPrompt")
 	openPrompt.Name = "OpenPrompt"
@@ -209,9 +264,103 @@ local function removeFloorModel(player, slot)
 	end
 end
 
+-- Held pack (Tool) ---------------------------------------------------------------
+-- Selecting a hotbar slot puts that pack in the character's hand; clicking the floor places it.
+
+local function removeHeld(player)
+	for _, container in { player.Character, player:FindFirstChildOfClass("Backpack") } do
+		if container then
+			for _, t in container:GetChildren() do
+				if t:IsA("Tool") and t.Name == "HeldPack" then
+					t:Destroy()
+				end
+			end
+		end
+	end
+end
+
+local function makeHeldTool(pack, count)
+	local tool = Instance.new("Tool")
+	tool.Name = "HeldPack"
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = pack.name
+	tool.Grip = CFrame.new(0, -1.2, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	tool:SetAttribute("PackId", pack.id)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(2.4, 0.15, 3.2)
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.Color = pack.color
+	handle.Parent = tool
+	for _, faceId in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
+		local g = Instance.new("SurfaceGui")
+		g.Face = faceId
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 50
+		g.LightInfluence = 0.2
+		g.Parent = handle
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Font = Theme.Font
+		t.TextScaled = true
+		t.Text = "🏁 " .. string.upper(pack.brand) .. "\nx" .. count
+		t.TextColor3 = Theme.White
+		local s = Instance.new("UIStroke")
+		s.Thickness = 3
+		s.Parent = t
+		t.Parent = g
+	end
+	return tool
+end
+
+function PackService.select(player, packId)
+	local session = DataService.getSession(player)
+	if not session then
+		return { ok = false }
+	end
+	removeHeld(player)
+	session.heldPack = nil
+	if packId == nil then
+		DataService.markDirty(player)
+		return { ok = true }
+	end
+	local count = typeof(packId) == "string" and session.data.packs[packId] or 0
+	if count <= 0 or not GameData.Packs[packId] then
+		return { ok = false, err = "You don't have that pack" }
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		return { ok = false }
+	end
+	session.heldPack = packId
+	local tool = makeHeldTool(GameData.Packs[packId], count)
+	tool.Parent = char -- parenting to the character equips it
+	DataService.markDirty(player)
+	return { ok = true }
+end
+
+-- Re-sync the held tool after the pack count changes (removes it when you run out).
+function PackService.refreshHeld(player)
+	local session = DataService.getSession(player)
+	if session and session.heldPack then
+		local packId = session.heldPack
+		if (session.data.packs[packId] or 0) > 0 then
+			PackService.select(player, packId)
+		else
+			PackService.select(player, nil)
+		end
+	end
+end
+
 -- Actions ----------------------------------------------------------------------
 
-function PackService.place(player, packId)
+-- Places a pack on a free pad. With `pos`, uses the free pad closest to that point (click-to-place).
+function PackService.place(player, packId, pos)
 	local data = DataService.get(player)
 	if not data then
 		return { ok = false }
@@ -221,10 +370,27 @@ function PackService.place(player, packId)
 	end
 	local slots = Formulas.floorSlots(data)
 	local free
-	for i = 1, slots do
-		if not data.floor[tostring(i)] then
-			free = i
-			break
+	local base = BaseService.getPlayerBase(player)
+	if typeof(pos) == "Vector3" and base then
+		local bestDist = 40 -- must click near your own floor
+		for i = 1, slots do
+			local pad = base.Pads:FindFirstChild("Pad" .. i)
+			if pad and not data.floor[tostring(i)] then
+				local d = (pad.Position - pos).Magnitude
+				if d < bestDist then
+					free, bestDist = i, d
+				end
+			end
+		end
+		if not free then
+			return { ok = false, err = "Click a free pad on your floor" }
+		end
+	else
+		for i = 1, slots do
+			if not data.floor[tostring(i)] then
+				free = i
+				break
+			end
 		end
 	end
 	if not free then
@@ -234,10 +400,12 @@ function PackService.place(player, packId)
 	if data.packs[packId] <= 0 then
 		data.packs[packId] = nil
 	end
-	local entry = { pack = packId, readyAt = now() + Formulas.hatchDuration(packId, data), potions = 0 }
+	local duration = Formulas.hatchDuration(packId, data)
+	local entry = { pack = packId, readyAt = now() + duration, duration = duration, potions = 0 }
 	data.floor[tostring(free)] = entry
 	spawnFloorModel(player, free, entry)
 	DataService.markDirty(player)
+	PackService.refreshHeld(player)
 	return { ok = true, slot = free }
 end
 
@@ -359,8 +527,14 @@ function PackService.start()
 		end
 	end)
 
-	Net.handle("PlacePack", function(player, packId)
-		return PackService.place(player, packId)
+	Net.handle("PlacePack", function(player, payload)
+		if typeof(payload) == "table" then
+			return PackService.place(player, payload.id, payload.pos)
+		end
+		return PackService.place(player, payload)
+	end)
+	Net.handle("SelectPack", function(player, packId)
+		return PackService.select(player, packId)
 	end)
 	Net.handle("OpenPack", function(player, slot)
 		if typeof(slot) ~= "number" then

@@ -25,6 +25,7 @@ end
 function State.set(data)
 	State.data = data
 	State.cash = data.cash
+	State.uncollected = data.uncollected or 0
 	State.version += 1
 	for _, fn in listeners do
 		task.spawn(fn, data)
@@ -34,9 +35,10 @@ function State.set(data)
 	end
 end
 
-function State.setCash(cash, income)
+function State.setCash(cash, income, uncollected)
 	State.cash = cash
 	State.income = income
+	State.uncollected = uncollected or 0
 	if State.data then
 		State.data.cash = cash
 	end

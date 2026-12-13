@@ -135,6 +135,81 @@ local function refreshBoards()
 	end, dungeonFmt))
 end
 
+-- Statues of the top-3 earners on the Winners Podium (global board, falling back to this server).
+local statueOwners = {}
+local function topUserIds()
+	local ids = {}
+	if incomeStore then
+		local ok, pages = pcall(incomeStore.GetSortedAsync, incomeStore, false, 3)
+		if ok then
+			for _, entry in pages:GetCurrentPage() do
+				local id = tonumber(string.match(entry.key, "%d+"))
+				if id then
+					table.insert(ids, id)
+				end
+			end
+		end
+	end
+	if #ids == 0 then
+		local list = {}
+		for player, s in DataService.all() do
+			table.insert(list, { id = player.UserId, score = Formulas.income(s.data, s.passes) })
+		end
+		table.sort(list, function(a, b)
+			return a.score > b.score
+		end)
+		for i = 1, math.min(3, #list) do
+			ids[i] = list[i].id
+		end
+	end
+	return ids
+end
+
+function EconomyService.refreshStatues()
+	local folder = MapBuilder.getMap().Hub:FindFirstChild("Statues")
+	if not folder then
+		return
+	end
+	local ids = topUserIds()
+	for rank = 1, 3 do
+		local ped = folder:FindFirstChild("Pedestal" .. rank)
+		local userId = ids[rank]
+		if ped and statueOwners[rank] ~= userId then
+			statueOwners[rank] = userId
+			local old = folder:FindFirstChild("Statue" .. rank)
+			if old then
+				old:Destroy()
+			end
+			if userId then
+				local ok, model = pcall(function()
+					local create = Players.CreateHumanoidModelFromUserIdAsync or Players.CreateHumanoidModelFromUserId
+					return create(Players, userId)
+				end)
+				if ok and model then
+					model.Name = "Statue" .. rank
+					for _, d in model:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.Anchored = true
+							d.CanCollide = false
+						elseif d:IsA("Script") or d:IsA("LocalScript") then
+							d:Destroy()
+						end
+					end
+					local hum = model:FindFirstChildOfClass("Humanoid")
+					if hum then
+						hum.DisplayName = "#" .. rank .. " " .. nameOf(userId)
+						hum.NameDisplayDistance = 60
+					end
+					local _, size = model:GetBoundingBox()
+					local top = ped.Position.Y + ped.Size.X / 2
+					model:PivotTo(CFrame.new(ped.Position.X, top + size.Y / 2, ped.Position.Z) * CFrame.Angles(0, math.pi, 0))
+					model.Parent = folder
+				end
+			end
+		end
+	end
+end
+
 local function writeScores()
 	for player, s in DataService.all() do
 		local key = "User_" .. player.UserId
@@ -159,9 +234,21 @@ function EconomyService.start()
 			task.wait(1)
 			for player, s in DataService.all() do
 				local income = Formulas.income(s.data, s.passes)
-				s.data.cash += income
+				-- income piles up on the collect pad unless you own Auto-Collect
+				if s.passes.AutoCollect then
+					s.data.cash += income + (s.data.uncollected or 0)
+					s.data.uncollected = 0
+				else
+					s.data.uncollected = (s.data.uncollected or 0) + income
+				end
 				s.data.totalEarned += income
-				Net.push(player, "Cash", { cash = s.data.cash, income = income })
+				Net.push(player, "Cash", { cash = s.data.cash, income = income, uncollected = s.data.uncollected })
+				local base = s.baseIndex and MapBuilder.getMap().Bases:FindFirstChild("Base" .. s.baseIndex)
+				local pad = base and base:FindFirstChild("CollectPad")
+				if pad then
+					pad.CollectGui.Amount.Text = Format.cash(s.data.uncollected)
+					pad.CollectGui.Hint.Text = s.passes.AutoCollect and "AUTO-COLLECT ON" or "STEP HERE TO COLLECT"
+				end
 				local ls = player:FindFirstChild("leaderstats")
 				if ls then
 					ls["$/s"].Value = Format.perSec(income)
@@ -175,6 +262,7 @@ function EconomyService.start()
 		task.wait(5)
 		while true do
 			pcall(refreshBoards)
+			pcall(EconomyService.refreshStatues)
 			task.wait(BOARD_REFRESH)
 		end
 	end)

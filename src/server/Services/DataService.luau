@@ -59,6 +59,8 @@ local function defaultData()
 		title = nil,
 		floor = {}, -- [tostring(slot)] = { pack, readyAt, potions }
 		market = { id = 0, bought = {} },
+		uncollected = 0, -- income waiting on the collect pad
+		lastFreeReward = 0, -- os.time() of the last free reward claim
 		purchases = {}, -- [receiptId] = true
 		purchaseOrder = {},
 	}
@@ -197,6 +199,9 @@ function DataService.snapshot(session)
 		passes = session.passes,
 		paidRandomRestricted = session.paidRandomRestricted,
 		baseIndex = session.baseIndex,
+		heldPack = session.heldPack,
+		uncollected = d.uncollected,
+		nextFreeReward = (d.lastFreeReward or 0) + 15 * 60,
 	}
 end
 

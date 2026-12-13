@@ -45,7 +45,15 @@ local function choosePack(data)
 	else
 		brandIndex = math.max(1, top - rng:NextInteger(0, 2))
 	end
-	return GameData.Brands[brandIndex].id
+	-- pack tier roll: most packs are Standard, some arrive as Gold / Diamond tier packs
+	local brandId = GameData.Brands[brandIndex].id
+	local tierRoll = rng:NextNumber()
+	if tierRoll < 0.015 then
+		return brandId .. "_Diamond"
+	elseif tierRoll < 0.085 then
+		return brandId .. "_Gold"
+	end
+	return brandId
 end
 
 local function buy(player, part)
@@ -92,15 +100,17 @@ local function spawnPack(player, base)
 	light.Parent = p
 
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(150, 50)
-	bb.StudsOffset = Vector3.new(0, 4, 0)
+	bb.Size = UDim2.fromOffset(160, 75)
+	bb.StudsOffset = Vector3.new(0, 4.5, 0)
 	bb.MaxDistance = 70
 	bb.Parent = p
-	for i, info in { { pack.name, pack.color }, { Format.cash(pack.price), Theme.Green } } do
+	local tierText = pack.kind == "Standard" and ("TIER " .. pack.brandIndex) or string.upper(pack.kind)
+	local tierColor = pack.kind == "Diamond" and Theme.Cyan or pack.kind == "Gold" and Theme.Gold or Theme.White
+	for i, info in { { tierText, tierColor }, { pack.name, pack.color }, { Format.cash(pack.price), Theme.Green } } do
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(1, 0.5)
-		t.Position = UDim2.fromScale(0, (i - 1) * 0.5)
+		t.Size = UDim2.fromScale(1, 1 / 3)
+		t.Position = UDim2.fromScale(0, (i - 1) / 3)
 		t.Font = Theme.Font
 		t.TextScaled = true
 		t.Text = info[1]

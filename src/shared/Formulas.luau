@@ -11,6 +11,24 @@ local Formulas = {}
 
 Formulas.BrandSetBonusPerSet = 0.5
 Formulas.MaxCardLevel = 100
+Formulas.SetHatchReduction = 0.3 -- completing a brand's 9/9 makes that brand's packs hatch 30% faster
+Formulas.FreeRewardCooldown = 15 * 60
+
+-- Card grading: pay cash to re-roll a card's mutation; it only ever upgrades.
+function Formulas.gradeCost(carId, card)
+	return math.max(500, math.floor(Formulas.cardCash(carId, card) * 300))
+end
+
+function Formulas.highestBrand(data)
+	local best = 1
+	for carId in data.cards do
+		local car = GameData.CarById[carId]
+		if car and car.brandIndex > best then
+			best = car.brandIndex
+		end
+	end
+	return best
+end
 
 function Formulas.levelMult(level)
 	return 1 + 0.25 * (level - 1)
@@ -102,7 +120,8 @@ end
 function Formulas.hatchDuration(packId, data)
 	local pack = GameData.Packs[packId]
 	local reduction = Formulas.upgradeEffect(data, "HatchTime") + Formulas.achievementBonuses(data).HatchTime
-	return pack.hatchTime * math.max(0.35, 1 - reduction)
+	local setMult = Formulas.brandOwnedCount(data.cards, pack.brand) >= 9 and (1 - Formulas.SetHatchReduction) or 1
+	return pack.hatchTime * math.max(0.35, 1 - reduction) * setMult
 end
 
 function Formulas.floorSlots(data)

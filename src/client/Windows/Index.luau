@@ -47,7 +47,16 @@ function M.build(content, w)
 		Size = UDim2.new(1, 0, 0, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
-	local scroll = Util.scroll(main, { Name = "IndexScroll", Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -40) })
+	local complete = Formulas.brandOwnedCount(data.cards, brand.id) >= 9
+	Util.text(main, {
+		Text = complete and string.format("✓ Set complete: x%.1f $/s and %s packs hatch %d%% faster", 1 + Formulas.BrandSetBonusPerSet, brand.id, Formulas.SetHatchReduction * 100)
+			or string.format("Collect all 9 to unlock: x%.1f $/s and %d%% faster %s packs (permanent)", 1 + Formulas.BrandSetBonusPerSet, Formulas.SetHatchReduction * 100, brand.id),
+		TextColor3 = complete and Theme.Green or Theme.Gold,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 26),
+	})
+	local scroll = Util.scroll(main, { Name = "IndexScroll", Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 1, -72) })
 	Util.new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 236), CellPadding = UDim2.fromOffset(12, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 	for _, car in brand.cars do
 		local card = data.cards[car.id]

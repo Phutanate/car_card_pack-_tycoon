@@ -46,11 +46,15 @@ function HUD.warp(zone)
 	end
 end
 
+-- Selecting a hotbar slot puts that pack in your hand (select again to put it away).
+-- With a pack in hand, click a pad on your floor to place it.
 function HUD.placeHotbar(i)
 	local packId = HUD.hotbarPacks[i]
-	if packId then
-		err(Net.request("PlacePack", packId))
+	if not packId then
+		return
 	end
+	local held = State.data and State.data.heldPack
+	err(Net.request("SelectPack", held ~= packId and packId or nil))
 end
 
 function HUD.toggle(name)
@@ -106,7 +110,29 @@ function HUD.init(screen)
 	local incomeLabel = Util.text(cashPanel, { Text = "$0/s", TextColor3 = Theme.White, Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 62), TextXAlignment = Enum.TextXAlignment.Left })
 	State.onCash(function(cash, income)
 		cashLabel.Text = Format.cash(cash)
-		incomeLabel.Text = Format.perSec(income or 0)
+		local waiting = State.uncollected or 0
+		incomeLabel.Text = Format.perSec(income or 0) .. (waiting > 0 and ("  •  💰 " .. Format.cash(waiting) .. " to collect") or "")
+	end)
+	-- "+$X" pop above the cash when money is collected
+	Net.on("Collected", function(p)
+		local pop = Util.text(screen, {
+			Text = "+" .. Format.cash(p.amount),
+			TextColor3 = Theme.Green,
+			Font = Theme.FontBold,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 22, 1, -112),
+			Size = UDim2.fromOffset(300, 44),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 30,
+		})
+		local tween = game:GetService("TweenService"):Create(pop, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0, 22, 1, -170),
+			TextTransparency = 1,
+		})
+		tween:Play()
+		tween.Completed:Connect(function()
+			pop:Destroy()
+		end)
 	end)
 
 	-- BOTTOM CENTER HOTBAR ------------------------------------------------------
@@ -123,15 +149,17 @@ function HUD.init(screen)
 		local b = Util.button(slots, { LayoutOrder = i, Text = "", Color = Theme.Panel, Size = UDim2.fromOffset(72, 78) }, function()
 			HUD.placeHotbar(i)
 		end)
-		Util.stroke(b, Theme.Cyan, 2)
+		local slotStroke = Util.stroke(b, Theme.Cyan, 2)
+		slotStroke.Name = "SlotStroke"
 		Util.text(b, { Name = "Key", Text = tostring(i), TextColor3 = Theme.Grey, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(0, 0), ZIndex = 3 })
+		Util.text(b, { Name = "Tier", Text = "", Size = UDim2.new(0.7, 0, 0, 16), Position = UDim2.new(0.3, 0, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 		Util.text(b, { Name = "PackName", Text = "", Size = UDim2.new(1, 0, 0.5, 0), Position = UDim2.fromScale(0, 0.2), TextWrapped = true, ZIndex = 3 })
 		Util.text(b, { Name = "Count", Text = "", TextColor3 = Theme.Green, Size = UDim2.new(1, 0, 0.28, 0), Position = UDim2.fromScale(0, 0.7), ZIndex = 3 })
 		hotbarSlots[i] = b
 	end
 
 	-- RIGHT QUICK-BOOST PANEL ----------------------------------------------------
-	local right = Util.new("Frame", { Name = "QuickBoost", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(150, 420), Parent = screen })
+	local right = Util.new("Frame", { Name = "QuickBoost", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(150, 560), Parent = screen })
 	Util.list(right, Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Right)
 	local passButtons = {}
 	for i, key in { "Cash2x", "Cash3x", "Cash12x" } do
@@ -140,6 +168,24 @@ function HUD.init(screen)
 			err(Net.request("BuyPass", key))
 		end)
 	end
+	-- instant cash (Robux); amount shown from your current income
+	local Monetization = require(game:GetService("ReplicatedStorage").Shared.Monetization)
+	local cashButtons = {}
+	for i, key in { "CashSmall", "CashMedium", "CashLarge" } do
+		local product = Monetization.ProductById[key]
+		cashButtons[key] = Util.button(right, { LayoutOrder = 4 + i, Text = "+$", Color = Color3.fromRGB(20, 120, 60), Size = UDim2.fromOffset(140, 40) }, function()
+			err(Net.request("BuyProduct", { id = key }))
+		end)
+		cashButtons[key]:SetAttribute("Product", product.id)
+	end
+	State.onCash(function(_, income)
+		for key, b in cashButtons do
+			local product = Monetization.ProductById[key]
+			b.Text = "+" .. Format.cash(Monetization.cashAmount(product, income or 0)) .. "  R$" .. product.price
+			b.Visible = State.data ~= nil and not State.data.paidRandomRestricted
+		end
+	end)
+
 	local autoPlay = Util.button(right, { LayoutOrder = 10, Text = "Auto Place/Open: OFF", Color = Theme.PanelLight, Size = UDim2.fromOffset(140, 62) }, function()
 		local data = State.data
 		local on = not (data.toggles.autoPlace or data.toggles.autoOpen)
@@ -180,9 +226,15 @@ function HUD.init(screen)
 			local pack = list[i]
 			HUD.hotbarPacks[i] = pack and pack.id
 			local b = hotbarSlots[i]
-			b.PackName.Text = pack and pack.name or ""
-			b.PackName.TextColor3 = pack and pack.color or Theme.White
+			b.PackName.Text = pack and pack.brand or ""
+			b.PackName.TextColor3 = pack and GameData.BrandById[pack.brand].color or Theme.White
 			b.Count.Text = pack and ("x" .. data.packs[pack.id]) or ""
+			b.Tier.Text = pack and pack.kind ~= "Standard" and string.upper(pack.kind) or ""
+			b.Tier.TextColor3 = pack and pack.kind == "Diamond" and Theme.Cyan or Theme.Gold
+			local selected = pack ~= nil and data.heldPack == pack.id
+			b.SlotStroke.Color = selected and Theme.Gold or Theme.Cyan
+			b.SlotStroke.Thickness = selected and 4 or 2
+			b.BackgroundColor3 = selected and Color3.fromRGB(70, 55, 10) or Theme.Panel
 		end
 		local placed = 0
 		for _ in data.floor do

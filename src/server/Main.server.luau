@@ -14,6 +14,7 @@ local ConveyorService = require(Services.ConveyorService)
 local MarketService = require(Services.MarketService)
 local ProgressionService = require(Services.ProgressionService)
 local EconomyService = require(Services.EconomyService)
+local StationService = require(Services.StationService)
 
 MapBuilder.build()
 Net.startServer()
@@ -25,6 +26,7 @@ ConveyorService.start()
 MarketService.start()
 ProgressionService.start()
 EconomyService.start()
+StationService.start()
 DataService.start() -- last: begins loading players once every service is listening
 
 print("[CarCardPackTycoon] server ready")
