@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local PackService = require(script.Parent.PackService)
+local Assets = require(script.Parent.Assets)
 
 local ConveyorService = {}
 
@@ -93,6 +94,13 @@ local function spawnPack(player, base)
 	p.CFrame = CFrame.lookAt(startPos, startPos + facing)
 	p:SetAttribute("OwnerUserId", player.UserId)
 	p:SetAttribute("PackId", packId)
+
+	-- 3D pack model if one exists (PackBox_Gold / PackBox_Diamond / PackBox), tinted with the brand colour
+	if pack.kind ~= "Standard" and Assets.has("PackBox_" .. pack.kind) then
+		Assets.dress(p, "PackBox_" .. pack.kind, { weld = true, fit = true, color = pack.color })
+	else
+		Assets.dress(p, "PackBox", { weld = true, fit = true, color = pack.color })
+	end
 
 	-- light beam showing rarity tier
 	local light = Instance.new("PointLight")

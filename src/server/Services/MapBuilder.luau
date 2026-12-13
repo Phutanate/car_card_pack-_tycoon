@@ -5,6 +5,7 @@
 
 local Theme = require(game:GetService("ReplicatedStorage").Shared.Theme)
 local Placement = require(game:GetService("ReplicatedStorage").Shared.Placement)
+local Assets = require(script.Parent.Assets)
 
 local MapBuilder = {}
 
@@ -78,12 +79,18 @@ local function kerb(parent, a, b, width)
 end
 
 local function tireStack(parent, pos, height)
+	if Assets.place("TireStack", CFrame.new(pos) * CFrame.Angles(0, math.rad((pos.X * 7 + pos.Z * 13) % 360), 0), parent) then
+		return
+	end
 	for i = 0, (height or 3) - 1 do
 		part({ Name = "Tire", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 3.4, 3.4), CFrame = CFrame.new(pos + Vector3.new(0, 0.6 + i * 1.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Fabric, Color = Color3.fromRGB(20, 20, 22), Parent = parent })
 	end
 end
 
 local function floodlight(parent, pos, lookAt)
+	if Assets.place("FloodLight", CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)), parent) then
+		return
+	end
 	part({ Name = "LightPole", Size = Vector3.new(1.5, 50, 1.5), Position = pos + Vector3.new(0, 25, 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(120, 125, 130), Parent = parent })
 	local headPos = pos + Vector3.new(0, 51, 0)
 	local head = part({ Name = "LightHead", Size = Vector3.new(10, 6, 1.5), CFrame = CFrame.lookAt(headPos, lookAt), Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 250, 230), Parent = parent })
@@ -98,6 +105,9 @@ end
 
 local function grandstand(parent, centerZ, facing)
 	-- stepped seating rows facing the track (facing = +1 looks toward +Z)
+	if Assets.place("Grandstand", CFrame.lookAt(Vector3.new(0, 0, centerZ), Vector3.new(0, 0, centerZ + facing)), parent) then
+		return
+	end
 	local stand = Instance.new("Model")
 	stand.Name = "Grandstand"
 	stand.Parent = parent
@@ -247,6 +257,9 @@ local function buildRoom()
 			part({ Name = "Checker", Size = Vector3.new(2, 0.06, 2), Position = Vector3.new(-13 + i * 2, 0.24, lineZ + j * 2), Color = (i + j) % 2 == 0 and Color3.new(1, 1, 1) or Color3.new(0.05, 0.05, 0.05), CanCollide = false, Parent = map })
 		end
 	end
+	if Assets.place("StartGantry", CFrame.lookAt(Vector3.new(0, 0, lineZ + 1), Vector3.new(0, 0, lineZ)), map) then
+		return
+	end
 	for _, x in { -STRAIGHT_HALF - 3, STRAIGHT_HALF + 3 } do
 		part({ Name = "GantryLeg", Size = Vector3.new(2, 20, 2), Position = Vector3.new(x, 10, lineZ + 1), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 60, 66), Parent = map })
 	end
@@ -321,20 +334,29 @@ local function buildBase(index, side, z)
 	end
 
 	-- "P" parking sign + lot number at the entrance, attendant booth on the other side
-	part({ Name = "LotSignPole", Size = Vector3.new(0.6, 16, 0.6), Position = U(LOT_FRONT + 2, 8, -half + 4), Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 150, 158), Parent = base })
-	local pPos = U(LOT_FRONT + 2, 15, -half + 4)
-	local pSign = part({ Name = "LotSign", Size = Vector3.new(6, 6, 0.4), CFrame = CFrame.lookAt(pPos, pPos + Vector3.new(-side, 0, 0)), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(20, 80, 200), Parent = base })
-	sign(pSign, Enum.NormalId.Front, "P", Theme.White, 40)
+	local signFoot = U(LOT_FRONT + 2, 1, -half + 4)
+	if not Assets.place("LotSign", CFrame.lookAt(signFoot, signFoot + Vector3.new(-side, 0, 0)), base) then
+		part({ Name = "LotSignPole", Size = Vector3.new(0.6, 16, 0.6), Position = U(LOT_FRONT + 2, 8, -half + 4), Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 150, 158), Parent = base })
+		local pPos = U(LOT_FRONT + 2, 15, -half + 4)
+		local pSign = part({ Name = "LotSign", Size = Vector3.new(6, 6, 0.4), CFrame = CFrame.lookAt(pPos, pPos + Vector3.new(-side, 0, 0)), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(20, 80, 200), Parent = base })
+		sign(pSign, Enum.NormalId.Front, "P", Theme.White, 40)
+	end
 	local nPos = U(LOT_FRONT + 2, 10.5, -half + 4)
 	local nSign = part({ Name = "GarageNumber", Size = Vector3.new(6, 2.4, 0.4), CFrame = CFrame.lookAt(nPos, nPos + Vector3.new(-side, 0, 0)), Color = Color3.fromRGB(20, 20, 24), Parent = base })
 	sign(nSign, Enum.NormalId.Front, "LOT " .. index, PAINT_YELLOW, 30)
+	local boothFoot = U(LOT_FRONT + 2.5, 1, half - 2.5)
+	if not Assets.place("ParkingBooth", CFrame.lookAt(boothFoot, boothFoot + Vector3.new(-side, 0, 0)), base) then
 	part({ Name = "Booth", Size = Vector3.new(4, 6, 4), Position = U(LOT_FRONT + 2.5, 4, half - 2.5), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(225, 225, 230), Parent = base })
 	part({ Name = "BoothWindow", Size = Vector3.new(4.1, 2, 3.4), Position = U(LOT_FRONT + 2.5, 5, half - 2.5), Material = Enum.Material.Glass, Color = Color3.fromRGB(120, 180, 220), Transparency = 0.3, Parent = base })
 	part({ Name = "BoothRoof", Size = Vector3.new(5, 0.6, 5), Position = U(LOT_FRONT + 2.5, 7.3, half - 2.5), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(20, 80, 200), Parent = base })
+	end
 
 	-- parking lights
 	for _, pos in { { 132, -1 }, { 196, -1 }, { 132, 1 }, { 196, 1 } } do
 		local base0 = U(pos[1], 0, pos[2] * (half - 2.4))
+		if Assets.place("ParkingLamp", CFrame.lookAt(base0 + Vector3.new(0, 1, 0), base0 + Vector3.new(0, 1, -pos[2])), base) then
+			continue
+		end
 		part({ Name = "LampPole", Size = Vector3.new(0.7, 20, 0.7), Position = base0 + Vector3.new(0, 10, 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(110, 112, 120), Parent = base })
 		local headPos = base0 + Vector3.new(0, 20, -pos[2] * 3)
 		part({ Name = "LampArm", Size = Vector3.new(0.4, 0.4, 6), Position = base0 + Vector3.new(0, 20, -pos[2] * 1.5), Material = Enum.Material.Metal, Color = Color3.fromRGB(110, 112, 120), Parent = base })
@@ -353,8 +375,12 @@ local function buildBase(index, side, z)
 	local wall = part({ Name = "Showcase", Size = Vector3.new(72, 34, 2), CFrame = CFrame.lookAt(wallPos, wallPos + Vector3.new(-side, 0, 0)), Color = Color3.fromRGB(12, 14, 22), Parent = base })
 	local frameTrim = part({ Name = "ShowcaseTrim", Size = Vector3.new(74, 36, 1), CFrame = wall.CFrame * CFrame.new(0, 0, 1.2), Material = Enum.Material.Neon, Color = Theme.Gold, CanCollide = false, Parent = base })
 	frameTrim.CanQuery = false
+	if Assets.place("ShowcaseFrame", wall.CFrame * CFrame.new(0, -wall.Size.Y / 2 - 2, 0), base) then
+		frameTrim:Destroy()
+	else
 	for _, dv in { -26, 26 } do
 		part({ Name = "BillboardLeg", Size = Vector3.new(1.6, 37, 1.6), CFrame = wall.CFrame * CFrame.new(dv, -1.5, 2.6), Material = Enum.Material.Metal, Color = Color3.fromRGB(80, 82, 90), Parent = base })
+	end
 	end
 	for _, info in { { "PrevPage", -1, "<" }, { "NextPage", 1, ">" } } do
 		local p = part({ Name = info[1], Size = Vector3.new(5, 9, 1), CFrame = wall.CFrame * CFrame.new(info[2] * 39, -4, -1), Material = Enum.Material.Neon, Color = Theme.White, Parent = base })
@@ -370,7 +396,9 @@ local function buildBase(index, side, z)
 	local lookTarget = U(120, 0, 0)
 	for _, info in { { "FavoritePedestal", 194, "FAVORITE" }, { "BestPedestal", 212, "BEST" } } do
 		local pedPos = U(info[2], 1, -42)
-		part({ Name = info[1] .. "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 12, 12), CFrame = CFrame.new(pedPos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+		if not Assets.place("Pedestal", CFrame.lookAt(pedPos, Vector3.new(lookTarget.X, pedPos.Y, lookTarget.Z)), base, { name = info[1] .. "Base" }) then
+			part({ Name = info[1] .. "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 12, 12), CFrame = CFrame.new(pedPos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+		end
 		local panelPos = pedPos + Vector3.new(0, 10, 0)
 		part({ Name = info[1], Size = Vector3.new(10, 14, 0.5), CFrame = CFrame.lookAt(panelPos, Vector3.new(lookTarget.X, panelPos.Y, lookTarget.Z)), Transparency = 1, CanCollide = false, Parent = base })
 		local titlePos = panelPos + Vector3.new(0, 8.5, 0)
@@ -396,7 +424,10 @@ local function buildBase(index, side, z)
 	end
 	for u = zu0 + 4.5, zu1 - 4.5, 9 do
 		for _, v in { Placement.MaxZ + 2.4, Placement.MinZ - 2.4 } do
-			part({ Name = "WheelStop", Size = Vector3.new(4, 0.4, 0.7), Position = U(u, 1.2, v), Material = Enum.Material.Concrete, Color = PAINT_YELLOW, Parent = base })
+			local foot = U(u, 1, v)
+			if not Assets.place("WheelStop", CFrame.lookAt(foot, foot + Vector3.new(0, 0, -math.sign(v))), base) then
+				part({ Name = "WheelStop", Size = Vector3.new(4, 0.4, 0.7), Position = U(u, 1.2, v), Material = Enum.Material.Concrete, Color = PAINT_YELLOW, Parent = base })
+			end
 		end
 	end
 	for u = zu0, zu1, 8 do
@@ -420,6 +451,31 @@ local function buildBase(index, side, z)
 	lt.TextTransparency = 0.15
 	lt.Parent = lotGui
 
+	-- Parked cars fill some stalls while the lot has no owner (only when car models exist)
+	local cars = Assets.variants("ParkedCars")
+	if #cars == 0 then
+		cars = Assets.variants("ParkedCar")
+	end
+	if #cars > 0 then
+		local parked = Instance.new("Folder")
+		parked.Name = "ParkedCars"
+		parked.Parent = base
+		local rng = Random.new(index * 7919)
+		local palette = { Color3.fromRGB(200, 30, 40), Color3.fromRGB(30, 90, 200), Color3.fromRGB(240, 240, 240), Color3.fromRGB(25, 25, 28), Color3.fromRGB(255, 190, 0), Color3.fromRGB(40, 160, 80), Color3.fromRGB(150, 150, 160) }
+		for u = zu0 + 4.5, zu1 - 4.5, 9 do
+			for _, v in { (6 + Placement.MaxZ) / 2, (Placement.MinZ - 6) / 2 } do
+				if rng:NextNumber() < 0.45 then
+					local foot = U(u, 1, v)
+					Assets.place("ParkedCar", CFrame.lookAt(foot, foot + Vector3.new(0, 0, math.sign(v))), parked, {
+						variant = cars[rng:NextInteger(1, #cars)],
+						color = palette[rng:NextInteger(1, #palette)],
+						fit = Vector3.new(4.6, 5, 10),
+					})
+				end
+			end
+		end
+	end
+
 	-- Free placement zone (the stalls)
 	local zw = Placement.MaxX - Placement.MinX + Placement.SizeX
 	local zd = Placement.MaxZ - Placement.MinZ + Placement.SizeZ
@@ -435,6 +491,10 @@ local function buildBase(index, side, z)
 		local pos = U(u, 1, -46)
 		local cf = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
 		local body = part({ Name = name, Size = Vector3.new(6, 4.5, 3), CFrame = cf * CFrame.new(0, 2.25, 0), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(24, 26, 36), Parent = base })
+		local slot = name == "UpgradeStation" and "UpgradeConsole" or "GradingConsole"
+		if Assets.dress(body, slot, { keepCollision = true }) then
+			return body
+		end
 		part({ Name = name .. "Glow", Size = Vector3.new(6.4, 0.3, 3.4), CFrame = cf * CFrame.new(0, 0.15, 0), Material = Enum.Material.Neon, Color = color, CanCollide = false, Parent = base })
 		part({ Name = name .. "Stripe", Size = Vector3.new(6.05, 0.4, 3.05), CFrame = cf * CFrame.new(0, 3.2, 0), Material = Enum.Material.Neon, Color = color, CanCollide = false, Parent = base })
 		local screen = part({ Name = name .. "Screen", Size = Vector3.new(5.6, 0.3, 3.2), CFrame = cf * CFrame.new(0, 4.75, -0.2) * CFrame.Angles(math.rad(-35), 0, 0), Material = Enum.Material.Glass, Color = Color3.fromRGB(10, 12, 20), Parent = base })
@@ -472,17 +532,21 @@ local function buildBase(index, side, z)
 
 	-- Cash collect pad + open-all pad beside the conveyor entrance
 	local collect = part({ Name = "CollectPad", Size = Vector3.new(9, 0.6, 9), Position = U(108, 1.3, 30), Material = Enum.Material.Neon, Color = Theme.Green, Parent = base })
+	Assets.dress(collect, "CollectPad", { keepCollision = true })
 	billboard(collect, "CollectGui", UDim2.fromOffset(220, 70), Vector3.new(0, 5, 0), {
 		{ "Amount", "$0", Theme.Green, 0.62 },
 		{ "Hint", "STEP HERE TO COLLECT", Theme.White, 0.38 },
 	})
 	local openAll = part({ Name = "OpenAllPad", Size = Vector3.new(7, 0.6, 7), Position = U(108, 1.3, 18), Material = Enum.Material.Neon, Color = Theme.Cyan, Parent = base })
+	Assets.dress(openAll, "OpenAllPad", { keepCollision = true })
 	billboard(openAll, "OpenAllGui", UDim2.fromOffset(180, 30), Vector3.new(0, 3.5, 0), { { "Title", "OPEN ALL PACKS", Theme.Cyan, 1 } })
 
 	-- Free reward stand at the start of the conveyor
 	local gift = part({ Name = "FreeReward", Size = Vector3.new(4, 4, 4), Position = U(108, 3, 44), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+	if not Assets.dress(gift, "FreeRewardBox") then
 	part({ Name = "FreeRewardRibbon", Size = Vector3.new(4.2, 4.2, 0.8), Position = gift.Position, Material = Enum.Material.Neon, Color = Theme.Red, CanCollide = false, Parent = base })
 	part({ Name = "FreeRewardBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 8, 8), CFrame = CFrame.new(gift.Position.X, 1.2, gift.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = base })
+	end
 	billboard(gift, "RewardGui", UDim2.fromOffset(180, 56), Vector3.new(0, 4.5, 0), {
 		{ "Title", "FREE REWARD", Theme.Gold, 0.5 },
 		{ "Timer", "READY!", Theme.Green, 0.5 },
@@ -498,11 +562,19 @@ local function buildBase(index, side, z)
 	local BELT_LEN = 100
 	local beltCenter = U(116 + BELT_LEN / 2, 1, 44)
 	local belt = part({ Name = "Conveyor", Size = Vector3.new(8, 1, BELT_LEN), CFrame = CFrame.lookAt(beltCenter, beltCenter + Vector3.new(side, 0, 0)), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(45, 48, 60), Parent = base })
-	for _, dx in { -4.3, 4.3 } do
+	local SEGMENT = 10
+	local hasSegment = Assets.has("ConveyorSegment")
+	if hasSegment then
+		for dz = -BELT_LEN / 2 + SEGMENT / 2, BELT_LEN / 2 - SEGMENT / 2, SEGMENT do
+			Assets.place("ConveyorSegment", belt.CFrame * CFrame.new(0, 0, dz), base) -- belt centre sits at floor level
+		end
+		belt.Transparency = 1
+	end
+	for _, dx in hasSegment and {} or { -4.3, 4.3 } do
 		part({ Name = "Rail", Size = Vector3.new(0.6, 1.6, BELT_LEN), CFrame = belt.CFrame * CFrame.new(dx, 0.6, 0), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
 	end
 	for dz = -BELT_LEN / 2 + 4, BELT_LEN / 2 - 4, 8 do
-		for _, dx in { -1, 1 } do
+		for _, dx in hasSegment and {} or { -1, 1 } do
 			local c = part({ Name = "Chevron", Size = Vector3.new(0.5, 0.1, 3), CFrame = belt.CFrame * CFrame.new(dx * 1.1, 0.55, dz) * CFrame.Angles(0, math.rad(dx * 40), 0), Material = Enum.Material.Neon, Color = Theme.White, CanCollide = false, CanQuery = false, Parent = base })
 			c.CastShadow = false
 		end
@@ -578,8 +650,10 @@ local function buildHub()
 	local backPos = Vector3.new(0, 11, -36)
 	local backdrop = part({ Name = "PodiumBackdrop", Size = Vector3.new(22, 20, 1), CFrame = CFrame.lookAt(backPos, backPos + Vector3.new(0, 0, 1)), Color = Color3.fromRGB(20, 20, 24), Parent = hub })
 	sign(backdrop, Enum.NormalId.Front, "WINNERS\nPODIUM", Theme.Gold, 12)
+	if not Assets.place("WinnersTrophy", CFrame.lookAt(Vector3.new(0, 21, -36), Vector3.new(0, 21, -30)), hub) then
 	part({ Name = "TrophyCup", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 24, -36) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Metal, Color = Theme.Gold, Parent = hub })
 	part({ Name = "TrophyStem", Size = Vector3.new(1, 2.5, 1), Position = Vector3.new(0, 21.2, -36), Material = Enum.Material.Metal, Color = Theme.Gold, Parent = hub })
+	end
 	-- Top-3 player statue pedestals (#2, #1, #3)
 	local statues = Instance.new("Folder")
 	statues.Name = "Statues"
@@ -588,11 +662,17 @@ local function buildHub()
 		local h = info[3]
 		local ped = part({ Name = "Pedestal" .. info[1], Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 7, 7), CFrame = CFrame.new(info[2], 1 + h / 2, -30) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon, Color = info[4], Parent = statues })
 		ped:SetAttribute("Rank", info[1])
+		local stepFoot = Vector3.new(info[2], 1, -30)
+		local stepCf = CFrame.lookAt(stepFoot, stepFoot + Vector3.new(0, 0, 1))
+		if Assets.place("PodiumStep" .. info[1], stepCf, statues) or Assets.place("PodiumStep", stepCf, statues, { color = info[4] }) then
+			ped.Transparency = 1
+		end
 	end
 
 	-- PIT SHOP / CARD MARKET (z = -130): a pit-wall garage with a counter and a canopy
 	part({ Name = "MarketFloor", Size = Vector3.new(60, 1, 44), Position = Vector3.new(0, 0.5, -130), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(60, 50, 80), Parent = hub })
 	part({ Name = "MarketTrim", Size = Vector3.new(62, 0.8, 46), Position = Vector3.new(0, 0.4, -130), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = hub })
+	if not Assets.place("PitShop", CFrame.lookAt(Vector3.new(0, 1, -150), Vector3.new(0, 1, -140)), hub) then
 	part({ Name = "ShopBackWall", Size = Vector3.new(50, 22, 2), Position = Vector3.new(0, 11, -150), Material = Enum.Material.Concrete, Color = Color3.fromRGB(215, 218, 224), Parent = hub })
 	part({ Name = "ShopCanopy", Size = Vector3.new(54, 1.2, 16), CFrame = CFrame.new(0, 22, -143) * CFrame.Angles(math.rad(-8), 0, 0), Material = Enum.Material.Metal, Color = Theme.Purple, Parent = hub })
 	for _, x in { -22, 22 } do
@@ -601,6 +681,7 @@ local function buildHub()
 	-- racks of tires and fuel cans behind the counter
 	for x = -18, 18, 6 do
 		tireStack(hub, Vector3.new(x, 1, -147), x % 12 == 0 and 4 or 3)
+	end
 	end
 	local counter = part({ Name = "MarketCounter", Size = Vector3.new(30, 5, 4), Position = Vector3.new(0, 3.5, -140), Material = Enum.Material.Neon, Color = Theme.Purple, Parent = hub })
 	local mSignPos = Vector3.new(0, 16, -148.5)
@@ -625,11 +706,13 @@ local function buildHub()
 		part({ Name = "DragStartChecker", Size = Vector3.new(2.4, 0.06, 2), Position = Vector3.new(-17 + i * 2.4, 1.04, 117), Color = i % 2 == 0 and Color3.new(1, 1, 1) or Color3.new(0.05, 0.05, 0.05), CanCollide = false, Parent = hub })
 	end
 	-- start-light "tree" between the lanes
+	if not Assets.place("DragTree", CFrame.lookAt(Vector3.new(0, 1, 119), Vector3.new(0, 1, 110)), hub) then
 	part({ Name = "TreePole", Size = Vector3.new(1, 14, 1), Position = Vector3.new(0, 8, 119), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 60, 66), Parent = hub })
 	for i, c in { Color3.fromRGB(255, 40, 40), Color3.fromRGB(255, 200, 0), Color3.fromRGB(255, 200, 0), Color3.fromRGB(40, 255, 90) } do
 		for _, dx in { -1.3, 1.3 } do
 			part({ Name = "TreeLight", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), Position = Vector3.new(dx, 15.5 - i * 1.7, 118.6), Material = Enum.Material.Neon, Color = c, CanCollide = false, Parent = hub })
 		end
+	end
 	end
 	for _, x in { -30.5, 30.5 } do
 		part({ Name = "GatePillar", Size = Vector3.new(3, 26, 3), Position = Vector3.new(x, 13, 150), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 60, 66), Parent = hub })

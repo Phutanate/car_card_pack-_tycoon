@@ -14,6 +14,7 @@ local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local MonetizationService = require(script.Parent.MonetizationService)
+local Assets = require(script.Parent.Assets)
 
 local PackService = {}
 
@@ -253,6 +254,7 @@ local function spawnFloorModel(player, slot, entry)
 		end
 	end)
 
+	Assets.dress(p, "FloorPackTile", { fit = Vector3.new(p.Size.X, 3, p.Size.Z), color = pack.color })
 	CollectionService:AddTag(p, "FloorPack")
 	p.Parent = folder
 end
@@ -298,6 +300,11 @@ local function makeHeldTool(pack, count)
 	handle.Material = Enum.Material.SmoothPlastic
 	handle.Color = pack.color
 	handle.Parent = tool
+	-- 3D pack model held upright in the hand (handle is a flat card; stand the model up along it)
+	local held = Vector3.new(2.4, 3.2, 1)
+	if Assets.has("PackBox") then
+		Assets.dress(handle, "PackBox", { weld = true, fit = held, color = pack.color, pivot = handle.CFrame * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -held.Y / 2, 0) })
+	end
 	for _, faceId in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
 		local g = Instance.new("SurfaceGui")
 		g.Face = faceId
