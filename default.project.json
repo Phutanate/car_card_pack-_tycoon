@@ -29,8 +29,8 @@
       "$properties": {
         "ClockTime": 18.6,
         "Brightness": 2,
-        "Ambient": [0.35, 0.35, 0.45],
-        "OutdoorAmbient": [0.35, 0.35, 0.45]
+        "Ambient": [0.45, 0.45, 0.55],
+        "OutdoorAmbient": [0.5, 0.5, 0.58]
       }
     }
   }

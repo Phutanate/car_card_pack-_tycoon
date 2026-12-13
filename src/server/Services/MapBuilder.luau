@@ -113,17 +113,104 @@ local function grandstand(parent, centerZ, facing)
 	end
 end
 
+-- Race-track roads are the walkways: light asphalt, white edge lines, red/white kerbs.
+local ROAD = Color3.fromRGB(78, 78, 86)
+local ROAD_Y = 0.1
+
+local function road(parent, name, center, size)
+	part({ Name = name, Size = Vector3.new(size.X, 0.2, size.Y), Position = Vector3.new(center.X, ROAD_Y, center.Y), Material = Enum.Material.Asphalt, Color = ROAD, Parent = parent })
+end
+
+local function line(parent, a, b, color, width)
+	local mid = (a + b) / 2
+	local len = (b - a).Magnitude
+	part({ Name = "RoadLine", Size = Vector3.new(width or 0.6, 0.05, len), CFrame = CFrame.lookAt(mid, mid + (b - a)), Material = Enum.Material.SmoothPlastic, Color = color or KERB_WHITE, CanCollide = false, CanQuery = false, Parent = parent })
+end
+
+-- painted arrow (chevron) on the road surface pointing along `dir`
+local function arrow(parent, pos, dir, color)
+	dir = dir.Unit
+	local tip = pos + dir * 1.6
+	for _, a in { -40, 40 } do
+		local back = (CFrame.Angles(0, math.rad(a), 0) * CFrame.new(Vector3.zero, dir)).LookVector
+		local center = tip - back * 1.8
+		local p = part({ Name = "RoadArrow", Size = Vector3.new(0.9, 0.05, 3.8), CFrame = CFrame.lookAt(center, tip), Material = Enum.Material.Neon, Color = color, CanCollide = false, CanQuery = false, Parent = parent })
+		p.CastShadow = false
+	end
+end
+
+local DESTINATIONS = {
+	{ z = -130, name = "PIT SHOP", color = Color3.fromRGB(157, 43, 255) },
+	{ z = 0, name = "PLAZA", color = Color3.fromRGB(255, 184, 0) },
+	{ z = 130, name = "DRAG STRIP", color = Color3.fromRGB(255, 42, 75) },
+}
+local CROSS_HALF = 10 -- cross roads are 20 wide
+local STRAIGHT_HALF = 14 -- main straight is 28 wide
+local PIT_INNER, PIT_OUTER = 76, 100 -- pit lane spans |x| 76..100 (meets the garages)
+
+-- z ranges between the cross roads (where edge lines / kerbs run)
+local function zSegments()
+	local segs, from = {}, -182
+	for _, d in DESTINATIONS do
+		table.insert(segs, { from, d.z - CROSS_HALF })
+		from = d.z + CROSS_HALF
+	end
+	table.insert(segs, { from, 182 })
+	return segs
+end
+
 local function buildRoom()
-	-- grass infield + asphalt circuit surfaces
-	part({ Name = "Ground", Size = Vector3.new(440, 2, 380), Position = Vector3.new(0, -1, 0), Material = Enum.Material.Grass, Color = Color3.fromRGB(45, 95, 45), Parent = map })
-	-- central main straight (the hub sits on it) and pit lanes in front of the garages
-	part({ Name = "MainStraight", Size = Vector3.new(160, 0.2, 380), Position = Vector3.new(0, 0.1, 0), Material = Enum.Material.Asphalt, Color = ASPHALT, Parent = map })
+	local roads = Instance.new("Folder")
+	roads.Name = "Roads"
+	roads.Parent = map
+	part({ Name = "Ground", Size = Vector3.new(440, 2, 380), Position = Vector3.new(0, -1, 0), Material = Enum.Material.Grass, Color = Color3.fromRGB(64, 138, 58), Parent = map })
+
+	-- main straight down the middle: Pit Shop -> Plaza -> Drag Strip
+	road(roads, "MainStraight", Vector2.new(0, 0), Vector2.new(STRAIGHT_HALF * 2, 364))
+	for z = -176, 176, 10 do
+		line(roads, Vector3.new(0, 0.22, z - 2.5), Vector3.new(0, 0.22, z + 2.5), KERB_WHITE, 0.5)
+	end
+	for _, seg in zSegments() do
+		for _, sx in { -1, 1 } do
+			local x = sx * STRAIGHT_HALF
+			line(roads, Vector3.new(x - sx * 0.8, 0.22, seg[1]), Vector3.new(x - sx * 0.8, 0.22, seg[2]))
+			kerb(roads, Vector3.new(x + sx * 1, 0.25, seg[1]), Vector3.new(x + sx * 1, 0.25, seg[2]), 2)
+		end
+	end
+
 	for _, side in { -1, 1 } do
-		part({ Name = "PitLane", Size = Vector3.new(16, 0.2, 380), Position = Vector3.new(side * 88, 0.1, 0), Material = Enum.Material.Asphalt, Color = Color3.fromRGB(48, 48, 52), Parent = map })
-		kerb(map, Vector3.new(side * 80, 0.25, -188), Vector3.new(side * 80, 0.25, 188), 2)
-		-- dashed lane line down the straight
-		for z = -180, 180, 12 do
-			part({ Name = "LaneLine", Size = Vector3.new(0.5, 0.05, 6), Position = Vector3.new(side * 40, 0.22, z), Material = Enum.Material.SmoothPlastic, Color = KERB_WHITE, CanCollide = false, Parent = map })
+		-- pit lane in front of each garage row
+		road(roads, "PitLane", Vector2.new(side * (PIT_INNER + PIT_OUTER) / 2, 0), Vector2.new(PIT_OUTER - PIT_INNER, 364))
+		for _, seg in zSegments() do
+			line(roads, Vector3.new(side * (PIT_INNER + 0.8), 0.22, seg[1]), Vector3.new(side * (PIT_INNER + 0.8), 0.22, seg[2]))
+			kerb(roads, Vector3.new(side * (PIT_INNER - 1), 0.25, seg[1]), Vector3.new(side * (PIT_INNER - 1), 0.25, seg[2]), 2)
+		end
+		for z = -176, 176, 10 do
+			line(roads, Vector3.new(side * 88, 0.22, z - 2.5), Vector3.new(side * 88, 0.22, z + 2.5), Color3.fromRGB(255, 210, 0), 0.4)
+		end
+
+		-- cross roads from the pit lane to each destination, with colored arrows and an overhead sign
+		for _, d in DESTINATIONS do
+			local x0, x1 = side * STRAIGHT_HALF, side * PIT_INNER
+			road(roads, "CrossRoad", Vector2.new((x0 + x1) / 2, d.z), Vector2.new(PIT_INNER - STRAIGHT_HALF, CROSS_HALF * 2))
+			for _, sz in { -1, 1 } do
+				local zl = d.z + sz * (CROSS_HALF - 0.8)
+				line(roads, Vector3.new(x0 + side * 2, 0.22, zl), Vector3.new(x1 - side * 2, 0.22, zl))
+				kerb(roads, Vector3.new(x0 + side * 2, 0.25, d.z + sz * (CROSS_HALF + 1)), Vector3.new(x1 - side * 2, 0.25, d.z + sz * (CROSS_HALF + 1)), 2)
+			end
+			for x = PIT_INNER - 8, STRAIGHT_HALF + 8, -9 do
+				arrow(roads, Vector3.new(side * x, 0.24, d.z), Vector3.new(-side, 0, 0), d.color)
+			end
+			-- overhead direction sign at the pit lane end, readable from the garages
+			local signPos = Vector3.new(side * (PIT_INNER - 4), 15, d.z)
+			for _, sz in { -1, 1 } do
+				part({ Name = "SignPost", Size = Vector3.new(1, 15, 1), Position = Vector3.new(signPos.X, 7.5, d.z + sz * (CROSS_HALF + 0.5)), Material = Enum.Material.Metal, Color = Color3.fromRGB(70, 70, 78), Parent = roads })
+			end
+			local board = part({ Name = "DirectionSign", Size = Vector3.new(1, 5, CROSS_HALF * 2 + 2), Position = signPos, Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(18, 18, 24), Parent = roads })
+			local face = side == 1 and Enum.NormalId.Right or Enum.NormalId.Left
+			local _, t = sign(board, face, d.name, d.color, 12)
+			t.Text = d.name
+			part({ Name = "DirectionSignTrim", Size = Vector3.new(0.6, 5.6, CROSS_HALF * 2 + 2.6), Position = signPos, Material = Enum.Material.Neon, Color = d.color, CanCollide = false, Parent = roads })
 		end
 	end
 
@@ -136,7 +223,7 @@ local function buildRoom()
 	kerb(map, Vector3.new(-220, 4.2, -190), Vector3.new(220, 4.2, -190), 2.2)
 	kerb(map, Vector3.new(-220, 4.2, 190), Vector3.new(220, 4.2, 190), 2.2)
 
-	-- grandstands behind the barriers at both ends of the main straight
+	-- grandstands behind the barriers at both ends
 	grandstand(map, -205, 1)
 	grandstand(map, 205, -1)
 
@@ -144,29 +231,29 @@ local function buildRoom()
 	for _, p in { Vector3.new(-212, 0, -182), Vector3.new(212, 0, -182), Vector3.new(-212, 0, 182), Vector3.new(212, 0, 182), Vector3.new(-212, 0, 0), Vector3.new(212, 0, 0) } do
 		floodlight(map, p, Vector3.new(0, 0, p.Z * 0.5))
 	end
-	-- tire stacks at the corners of the straight
-	for _, x in { -76, 76 } do
-		for _, z in { -184, 184 } do
+	-- tire stacks on the grass corners
+	for _, x in { -50, 50 } do
+		for _, z in { -182, 182 } do
 			for i = 0, 2 do
 				tireStack(map, Vector3.new(x - math.sign(x) * i * 3.6, 0, z), 3)
 			end
 		end
 	end
 
-	-- start / finish line (checkered) with an overhead gantry between the Plaza and the Drag Strip
+	-- start / finish line across the main straight with an overhead gantry
 	local lineZ = 60
-	for i = 0, 39 do
+	for i = 0, 13 do
 		for j = 0, 1 do
-			part({ Name = "Checker", Size = Vector3.new(4, 0.06, 2), Position = Vector3.new(-78 + i * 4, 0.24, lineZ + j * 2), Color = (i + j) % 2 == 0 and Color3.new(1, 1, 1) or Color3.new(0.05, 0.05, 0.05), CanCollide = false, Parent = map })
+			part({ Name = "Checker", Size = Vector3.new(2, 0.06, 2), Position = Vector3.new(-13 + i * 2, 0.24, lineZ + j * 2), Color = (i + j) % 2 == 0 and Color3.new(1, 1, 1) or Color3.new(0.05, 0.05, 0.05), CanCollide = false, Parent = map })
 		end
 	end
-	for _, x in { -78, 78 } do
-		part({ Name = "GantryLeg", Size = Vector3.new(2, 24, 2), Position = Vector3.new(x, 12, lineZ + 1), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 60, 66), Parent = map })
+	for _, x in { -STRAIGHT_HALF - 3, STRAIGHT_HALF + 3 } do
+		part({ Name = "GantryLeg", Size = Vector3.new(2, 20, 2), Position = Vector3.new(x, 10, lineZ + 1), Material = Enum.Material.Metal, Color = Color3.fromRGB(60, 60, 66), Parent = map })
 	end
-	local gantryPos = Vector3.new(0, 24, lineZ + 1)
-	local gantry = part({ Name = "Gantry", Size = Vector3.new(160, 5, 2), CFrame = CFrame.lookAt(gantryPos, gantryPos + Vector3.new(0, 0, -1)), Material = Enum.Material.Metal, Color = Color3.fromRGB(25, 25, 28), Parent = map })
-	sign(gantry, Enum.NormalId.Front, "START  ▮▯▮▯  FINISH", Theme.White, 10)
-	sign(gantry, Enum.NormalId.Back, "START  ▮▯▮▯  FINISH", Theme.White, 10)
+	local gantryPos = Vector3.new(0, 20, lineZ + 1)
+	local gantry = part({ Name = "Gantry", Size = Vector3.new(STRAIGHT_HALF * 2 + 8, 4, 2), CFrame = CFrame.lookAt(gantryPos, gantryPos + Vector3.new(0, 0, -1)), Material = Enum.Material.Metal, Color = Color3.fromRGB(25, 25, 28), Parent = map })
+	sign(gantry, Enum.NormalId.Front, "START ▮▯ FINISH", Theme.White, 12)
+	sign(gantry, Enum.NormalId.Back, "START ▮▯ FINISH", Theme.White, 12)
 end
 
 local function buildBase(index, side, z)
