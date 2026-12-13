@@ -473,23 +473,22 @@ local function buildBase(index, side, z)
 	lt.TextTransparency = 0.15
 	lt.Parent = lotGui
 
-	-- Car parts (tires, wheels, exhaust pipes) lie around the stalls while the lot has no owner.
-	-- Models in the LotProps folder are used when present, otherwise simple part props.
+	-- Car parts (tires, wheels, exhaust pipes) in the open strip between the stalls and the billboard,
+	-- never inside the pack placement zone. Models in the LotProps folder are used when present.
 	local props = Instance.new("Folder")
 	props.Name = "LotProps"
 	props.Parent = base
 	local custom = Assets.variants("LotProps")
 	local rng = Random.new(index * 7919)
-	for u = zu0 + 4.5, zu1 - 4.5, 9 do
-		for _, v in { (6 + Placement.MaxZ) / 2, (Placement.MinZ - 6) / 2 } do
-			if rng:NextNumber() < 0.3 then
-				local foot = U(u + rng:NextNumber(-2, 2), 1, v + rng:NextNumber(-3, 3))
-				local cf = CFrame.new(foot) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
-				if #custom > 0 then
-					Assets.place("LotProps", cf, props, { variant = custom[rng:NextInteger(1, #custom)] })
-				else
-					lotProp(props, cf, rng:NextInteger(1, 3), rng)
-				end
+	local stripU0 = zu1 + Placement.SizeX / 2 + 4 -- clear of the zone edge
+	for v = -26, 30, 8 do
+		if rng:NextNumber() < 0.6 then
+			local foot = U(rng:NextNumber(stripU0, LOT_BACK - 10), 1, v + rng:NextNumber(-2, 2))
+			local cf = CFrame.new(foot) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+			if #custom > 0 then
+				Assets.place("LotProps", cf, props, { variant = custom[rng:NextInteger(1, #custom)] })
+			else
+				lotProp(props, cf, rng:NextInteger(1, 3), rng)
 			end
 		end
 	end

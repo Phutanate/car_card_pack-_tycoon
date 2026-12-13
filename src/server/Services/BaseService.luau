@@ -257,20 +257,8 @@ function BaseService.requestRefresh(player)
 	refreshQueue[player] = true
 end
 
--- Decorative car parts fill free lots; they leave when someone owns the lot
-local parkedCars = {}
-local function setParkedCars(base, visible)
-	local folder = parkedCars[base] or base:FindFirstChild("LotProps")
-	if not folder then
-		return
-	end
-	parkedCars[base] = folder
-	folder.Parent = visible and base or nil
-end
-
 local function clearBase(base)
 	base:SetAttribute("OwnerUserId", 0)
-	setParkedCars(base, true)
 	renderShowcase(base, nil)
 	clearGui(base.FavoritePedestal, "PedestalGui")
 	clearGui(base.BestPedestal, "PedestalGui")
@@ -351,7 +339,6 @@ function BaseService.start()
 		for _, base in map.Bases:GetChildren() do
 			if base:GetAttribute("OwnerUserId") == 0 then
 				base:SetAttribute("OwnerUserId", player.UserId)
-				setParkedCars(base, false)
 				session.baseIndex = tonumber(string.sub(base.Name, 5))
 				break
 			end
