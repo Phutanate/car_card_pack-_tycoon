@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Format = require(Shared.Format)
 local Theme = require(Shared.Theme)
 local Net = require(Shared.Net)
+local Placement = require(Shared.Placement)
 
 local World = {}
 
@@ -22,13 +23,78 @@ local function isMine(inst)
 	return inst:GetAttribute("OwnerUserId") == player.UserId
 end
 
+-- Each player's conveyor is their own: other players' packs are hidden on this client.
 local function setupConveyorPack(p)
 	if not isMine(p) then
-		local pp = p:WaitForChild("BuyPrompt", 5)
-		if pp then
-			pp.Enabled = false
+		p.LocalTransparencyModifier = 1
+		p.Transparency = 1
+		for _, d in p:GetDescendants() do
+			if d:IsA("BillboardGui") or d:IsA("ProximityPrompt") or d:IsA("Light") then
+				d.Enabled = false
+			end
+		end
+		p.DescendantAdded:Connect(function(d)
+			if d:IsA("BillboardGui") or d:IsA("ProximityPrompt") or d:IsA("Light") then
+				d.Enabled = false
+			end
+		end)
+	end
+end
+
+-- Ghost tile that follows the mouse while you hold a pack: green = can place, red = can't.
+local ghost
+local function myBase()
+	local map = workspace:FindFirstChild("Map")
+	if not map then
+		return nil
+	end
+	for _, base in map.Bases:GetChildren() do
+		if isMine(base) then
+			return base
 		end
 	end
+	return nil
+end
+
+local function updateGhost()
+	local char = player.Character
+	local tool = char and char:FindFirstChild("HeldPack")
+	local base = tool and myBase()
+	if not base then
+		if ghost then
+			ghost.Parent = nil
+		end
+		return
+	end
+	if not ghost then
+		ghost = Instance.new("Part")
+		ghost.Name = "PlaceGhost"
+		ghost.Anchored = true
+		ghost.CanCollide = false
+		ghost.CanQuery = false
+		ghost.CanTouch = false
+		ghost.Material = Enum.Material.Neon
+		ghost.Size = Vector3.new(5.6, 0.3, 6.6)
+		ghost.Transparency = 0.5
+	end
+	local mouse = player:GetMouse()
+	mouse.TargetFilter = ghost
+	local lx, lz = Placement.toLocal(base, mouse.Hit.Position)
+	local spots = {}
+	local packs = base:FindFirstChild("FloorPacks")
+	if packs then
+		for _, p in packs:GetChildren() do
+			if p:GetAttribute("LX") then
+				table.insert(spots, { p:GetAttribute("LX"), p:GetAttribute("LZ") })
+			end
+		end
+	end
+	local ok = Placement.isFree(lx, lz, spots)
+	ghost.Color = ok and Theme.Green or Theme.Red
+	local clampedX = math.clamp(lx, Placement.MinX - 6, Placement.MaxX + 6)
+	local clampedZ = math.clamp(lz, Placement.MinZ - 6, Placement.MaxZ + 6)
+	ghost.CFrame = CFrame.new(Placement.toWorld(base, clampedX, clampedZ) + Vector3.new(0, 0.25, 0))
+	ghost.Parent = workspace
 end
 
 -- Held pack: clicking (or tapping) places it on the nearest free pad to where you clicked.
@@ -66,6 +132,7 @@ function World.init(Windows, Notify)
 
 	local marketOpenedByProximity = false
 	local accumulator = 0
+	RunService.RenderStepped:Connect(updateGhost)
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
 		if accumulator < 0.2 then

@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local GameData = require(Shared.GameData)
 local Formulas = require(Shared.Formulas)
 local Theme = require(Shared.Theme)
+local Placement = require(Shared.Placement)
 local Net = require(Shared.Net)
 
 local DataService = require(script.Parent.DataService)
@@ -119,7 +120,7 @@ local function spawnFloorModel(player, slot, entry)
 	if not base then
 		return
 	end
-	local pad = base.Pads:FindFirstChild("Pad" .. slot)
+	local spot = Placement.toWorld(base, entry.lx or 0, entry.lz or 0)
 	local folder = packFolder(base)
 	local old = folder:FindFirstChild("Pack" .. slot)
 	if old then
@@ -135,7 +136,9 @@ local function spawnFloorModel(player, slot, entry)
 	p.Size = Vector3.new(5.6, 0.3, 6.6)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Color = pack.color
-	p.CFrame = CFrame.lookAt(pad.Position + Vector3.new(0, 0.4, 0), pad.Position + Vector3.new(0, 0.4, 0) + Vector3.new(-side, 0, 0)) * CFrame.Angles(0, math.rad(90), 0)
+	p.CFrame = CFrame.lookAt(spot + Vector3.new(0, 0.2, 0), spot + Vector3.new(0, 0.2, 0) + Vector3.new(-side, 0, 0)) * CFrame.Angles(0, math.rad(90), 0)
+	p:SetAttribute("LX", entry.lx)
+	p:SetAttribute("LZ", entry.lz)
 	p:SetAttribute("OwnerUserId", player.UserId)
 	p:SetAttribute("Slot", slot)
 	p:SetAttribute("PackId", entry.pack)
@@ -359,54 +362,71 @@ end
 
 -- Actions ----------------------------------------------------------------------
 
--- Places a pack on a free pad. With `pos`, uses the free pad closest to that point (click-to-place).
+local function placedSpots(data)
+	local spots = {}
+	for _, e in data.floor do
+		if e.lx then
+			table.insert(spots, { e.lx, e.lz })
+		end
+	end
+	return spots
+end
+
+local function nextFloorKey(data)
+	local i = 1
+	while data.floor[tostring(i)] do
+		i += 1
+	end
+	return i
+end
+
+-- Places a pack anywhere inside your own base's placement zone (`pos` = where you clicked).
+-- Without `pos` (Auto-Place) it picks the first free spot. Limited by Formulas.floorSlots.
 function PackService.place(player, packId, pos)
 	local data = DataService.get(player)
-	if not data then
+	local base = BaseService.getPlayerBase(player)
+	if not data or not base then
 		return { ok = false }
 	end
 	if typeof(packId) ~= "string" or not GameData.Packs[packId] or (data.packs[packId] or 0) <= 0 then
 		return { ok = false, err = "You don't have that pack" }
 	end
-	local slots = Formulas.floorSlots(data)
-	local free
-	local base = BaseService.getPlayerBase(player)
-	if typeof(pos) == "Vector3" and base then
-		local bestDist = 40 -- must click near your own floor
-		for i = 1, slots do
-			local pad = base.Pads:FindFirstChild("Pad" .. i)
-			if pad and not data.floor[tostring(i)] then
-				local d = (pad.Position - pos).Magnitude
-				if d < bestDist then
-					free, bestDist = i, d
-				end
-			end
+	local placed = 0
+	for _ in data.floor do
+		placed += 1
+	end
+	if placed >= Formulas.floorSlots(data) then
+		return { ok = false, err = "Place limit reached! Collect more cards or upgrade Place Limit" }
+	end
+	local spots = placedSpots(data)
+	local lx, lz
+	if typeof(pos) == "Vector3" then
+		lx, lz = Placement.toLocal(base, pos)
+		if math.abs(pos.Y - base.BaseFloor.Position.Y) > 8 or not Placement.inZone(lx, lz) then
+			return { ok = false, err = "Place packs inside the green area of your own pit" }
 		end
-		if not free then
-			return { ok = false, err = "Click a free pad on your floor" }
+		if Placement.overlaps(lx, lz, spots) then
+			return { ok = false, err = "Too close to another pack" }
 		end
 	else
-		for i = 1, slots do
-			if not data.floor[tostring(i)] then
-				free = i
-				break
-			end
+		lx, lz = Placement.findFree(spots)
+		if not lx then
+			return { ok = false, err = "No room left on your floor" }
 		end
-	end
-	if not free then
-		return { ok = false, err = "Floor is full! Upgrade Floor Slots" }
 	end
 	data.packs[packId] -= 1
 	if data.packs[packId] <= 0 then
 		data.packs[packId] = nil
 	end
 	local duration = Formulas.hatchDuration(packId, data)
-	local entry = { pack = packId, readyAt = now() + duration, duration = duration, potions = 0 }
-	data.floor[tostring(free)] = entry
-	spawnFloorModel(player, free, entry)
+	local key = nextFloorKey(data)
+	local entry = { pack = packId, readyAt = now() + duration, duration = duration, potions = 0, lx = lx, lz = lz }
+	data.floor[tostring(key)] = entry
+	spawnFloorModel(player, key, entry)
 	DataService.markDirty(player)
 	PackService.refreshHeld(player)
-	return { ok = true, slot = free }
+	BaseService.renderZone(base, DataService.getSession(player))
+	return { ok = true, slot = key }
 end
 
 function PackService.usePotion(player, slot)
@@ -510,6 +530,10 @@ function PackService.start()
 		-- respawn persisted floor packs (they keep hatching while you're offline)
 		for key, entry in session.data.floor do
 			if GameData.Packs[entry.pack] then
+				if not entry.lx then -- saves from the fixed-pad version: give them a free spot
+					entry.lx, entry.lz = Placement.findFree(placedSpots(session.data))
+					entry.lx, entry.lz = entry.lx or 0, entry.lz or 0
+				end
 				spawnFloorModel(player, tonumber(key), entry)
 			else
 				session.data.floor[key] = nil

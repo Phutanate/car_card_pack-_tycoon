@@ -124,8 +124,23 @@ function Formulas.hatchDuration(packId, data)
 	return pack.hatchTime * math.max(0.35, 1 - reduction) * setMult
 end
 
+-- How many packs may hatch at the same time: base 4 + Place Limit upgrade + 1 per 5 different cards collected.
+Formulas.CardsPerExtraPlace = 5
+
+function Formulas.uniqueCards(data)
+	local n = 0
+	for _ in data.cards do
+		n += 1
+	end
+	return n
+end
+
+function Formulas.collectionPlaceBonus(data)
+	return math.floor(Formulas.uniqueCards(data) / Formulas.CardsPerExtraPlace)
+end
+
 function Formulas.floorSlots(data)
-	return math.min(GameData.FloorSlotsMax, Formulas.upgradeEffect(data, "FloorSlots"))
+	return math.min(GameData.FloorSlotsMax, Formulas.upgradeEffect(data, "FloorSlots") + Formulas.collectionPlaceBonus(data))
 end
 
 function Formulas.walkSpeed(data)

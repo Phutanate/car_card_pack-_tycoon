@@ -176,19 +176,65 @@ local function renderPedestal(panel, session, carId)
 	gui.Parent = panel
 end
 
-local function renderPads(base, session)
-	local slots = session and Formulas.floorSlots(session.data) or 0
-	for _, pad in base.Pads:GetChildren() do
-		local slot = pad:GetAttribute("Slot")
-		if slot <= slots then
-			pad.Color = Color3.fromRGB(25, 120, 60)
-			pad.Transparency = 0
+-- Placement zone counter, owner plaque above the showcase and the owner sign over this base's conveyor.
+local function ownerLabel(part)
+	local gui = part and part:FindFirstChildWhichIsA("SurfaceGui")
+	return gui and gui:FindFirstChildWhichIsA("TextLabel")
+end
+
+local function ensurePlaqueText(plaque)
+	local label = ownerLabel(plaque)
+	if not label then
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 20
+		gui.LightInfluence = 0
+		gui.Parent = plaque
+		label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Theme.Font
+		label.TextScaled = true
+		label.TextColor3 = Theme.Gold
+		local s = Instance.new("UIStroke")
+		s.Thickness = 3
+		s.Parent = label
+		label.Parent = gui
+	end
+	return label
+end
+
+function BaseService.renderZone(base, session)
+	local zone = base:FindFirstChild("PlaceZone")
+	local index = string.match(base.Name, "%d+")
+	local player = session and session.player
+	if zone then
+		if session then
+			local placed = 0
+			for _ in session.data.floor do
+				placed += 1
+			end
+			local limit = Formulas.floorSlots(session.data)
+			zone.ZoneGui.Count.Text = string.format("PACKS %d/%d", placed, limit)
+			zone.ZoneGui.Count.TextColor3 = placed >= limit and Theme.Red or Theme.Green
+			local toNext = Formulas.CardsPerExtraPlace - Formulas.uniqueCards(session.data) % Formulas.CardsPerExtraPlace
+			zone.ZoneGui.Hint.Text = limit >= GameData.FloorSlotsMax and "MAX LIMIT" or string.format("%d more new card%s → +1 limit", toNext, toNext == 1 and "" or "s")
+			zone.ZoneGui.Enabled = true
 		else
-			pad.Color = Color3.fromRGB(40, 45, 60)
-			pad.Transparency = 0.6
+			zone.ZoneGui.Enabled = false
 		end
 	end
+	local plaque = base:FindFirstChild("OwnerSign")
+	if plaque then
+		ensurePlaqueText(plaque).Text = player and (player.DisplayName .. "'s PIT " .. index) or ("PIT " .. index .. " — FREE")
+	end
+	local conveyorText = ownerLabel(base:FindFirstChild("ConveyorSign"))
+	if conveyorText then
+		conveyorText.Text = player and (string.upper(player.DisplayName) .. "'S CONVEYOR") or ("PIT " .. index .. " CONVEYOR")
+	end
 end
+local renderPads = BaseService.renderZone
 
 function BaseService.render(player)
 	local s = DataService.getSession(player)

@@ -90,8 +90,8 @@ Upgrades.List = {
 	},
 	{
 		id = "FloorSlots",
-		name = "Floor Slots",
-		desc = "More pack slots on your base floor",
+		name = "Place Limit",
+		desc = "Place more packs at the same time",
 		maxLevel = 28,
 		baseCost = 300,
 		growth = 1.6,

@@ -232,19 +232,36 @@ local function buildBase(index, side, z)
 		end
 	end
 
-	-- Floor pads (32 max) in front of the showcase
-	local pads = Instance.new("Folder")
-	pads.Name = "Pads"
-	pads.Parent = base
-	local slot = 0
-	for col = 0, 3 do
-		for row = 0, 7 do
-			slot += 1
-			local px = side * (114 + col * 11)
-			local pz = z - 31.5 + row * 9
-			local pad = part({ Name = "Pad" .. slot, Size = Vector3.new(7, 0.4, 7), Position = Vector3.new(px, 1.2, pz), Material = Enum.Material.Neon, Color = Color3.fromRGB(40, 45, 60), Parent = pads })
-			pad:SetAttribute("Slot", slot)
-		end
+	-- Free placement zone: drop packs anywhere inside the dashed box
+	local zoneCx = side * (150 + (-36 + 12) / 2)
+	local zone = part({ Name = "PlaceZone", Size = Vector3.new(48 + 6, 0.1, 74 + 7), Position = Vector3.new(zoneCx, 1.03, z), Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(25, 120, 60), Transparency = 0.75, CanCollide = false, Parent = base })
+	zone.CastShadow = false
+	for _, dz in { -1, 1 } do
+		part({ Name = "ZoneEdge", Size = Vector3.new(54, 0.12, 0.5), Position = Vector3.new(zoneCx, 1.06, z + dz * 40.5), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
+	end
+	for _, dx in { -27, 27 } do
+		part({ Name = "ZoneEdge", Size = Vector3.new(0.5, 0.12, 81), Position = Vector3.new(zoneCx + dx, 1.06, z), Material = Enum.Material.Neon, Color = Theme.Green, CanCollide = false, CanQuery = false, Parent = base })
+	end
+	local zoneGui = Instance.new("BillboardGui")
+	zoneGui.Name = "ZoneGui"
+	zoneGui.Size = UDim2.fromOffset(260, 60)
+	zoneGui.StudsOffset = Vector3.new(0, 9, 0)
+	zoneGui.MaxDistance = 90
+	zoneGui.Parent = zone
+	for i, info in { { "Count", "PACKS 0/4", Theme.Green }, { "Hint", "+1 limit every 5 cards", Theme.White } } do
+		local t = Instance.new("TextLabel")
+		t.Name = info[1]
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, i == 1 and 0.6 or 0.4)
+		t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.6)
+		t.Font = Theme.Font
+		t.TextScaled = true
+		t.Text = info[2]
+		t.TextColor3 = info[3]
+		local s = Instance.new("UIStroke")
+		s.Thickness = 2
+		s.Parent = t
+		t.Parent = zoneGui
 	end
 
 	-- Upgrade station at the front corner
@@ -326,20 +343,21 @@ local function buildBase(index, side, z)
 	local sp = part({ Name = "SpawnPoint", Size = Vector3.new(1, 1, 1), CFrame = CFrame.lookAt(spawnPos, spawnPos + Vector3.new(side, 0, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = base })
 	sp:SetAttribute("Zone", "Base")
 
-	-- Conveyor segment in front of this base (segments line up into one long rail per side)
-	local belt = part({ Name = "Conveyor", Size = Vector3.new(8, 1, MapBuilder.BASE_SPACING), Position = Vector3.new(side * MapBuilder.CONVEYOR_X, 1, z), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(45, 48, 60), Parent = base })
+	-- This base's own conveyor: a separate belt with end bumpers and an owner sign (not shared)
+	local BELT_LEN = MapBuilder.BASE_WIDTH - 12
+	local belt = part({ Name = "Conveyor", Size = Vector3.new(8, 1, BELT_LEN), Position = Vector3.new(side * MapBuilder.CONVEYOR_X, 1, z), Material = Enum.Material.DiamondPlate, Color = Color3.fromRGB(45, 48, 60), Parent = base })
 	for _, dx in { -4.3, 4.3 } do
-		part({ Name = "Rail", Size = Vector3.new(0.6, 1.6, MapBuilder.BASE_SPACING), Position = belt.Position + Vector3.new(dx, 0.6, 0), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
+		part({ Name = "Rail", Size = Vector3.new(0.6, 1.6, BELT_LEN), Position = belt.Position + Vector3.new(dx, 0.6, 0), Material = Enum.Material.Neon, Color = Theme.Gold, Parent = base })
 	end
 	-- white chevrons painted on the belt, pointing in the travel direction (+Z)
-	for dz = -40, 36, 8 do
+	for dz = -BELT_LEN / 2 + 4, BELT_LEN / 2 - 4, 8 do
 		for _, dx in { -1, 1 } do
 			local c = part({ Name = "Chevron", Size = Vector3.new(0.5, 0.1, 3), CFrame = CFrame.new(belt.Position + Vector3.new(dx * 1.1, 0.55, dz)) * CFrame.Angles(0, math.rad(dx * 40), 0), Material = Enum.Material.Neon, Color = Theme.White, CanCollide = false, CanQuery = false, Parent = base })
 			c.CastShadow = false
 		end
 	end
 	-- pack tier gate at the start of the belt
-	local gatePos = belt.Position + Vector3.new(0, 9, -MapBuilder.BASE_SPACING / 2 + 2)
+	local gatePos = belt.Position + Vector3.new(0, 9, -BELT_LEN / 2 + 2)
 	local gate = part({ Name = "TierGate", Size = Vector3.new(10, 6, 0.4), CFrame = CFrame.lookAt(gatePos, gatePos + Vector3.new(-side, 0, 0)), Color = Theme.Panel, CanCollide = false, Parent = base })
 	local gateGui = Instance.new("SurfaceGui")
 	gateGui.Face = Enum.NormalId.Front
@@ -360,6 +378,18 @@ local function buildBase(index, side, z)
 		s.Thickness = 2
 		s.Parent = t
 		t.Parent = gateGui
+	end
+	-- end bumpers so each belt reads as its own
+	for _, dz in { -1, 1 } do
+		part({ Name = "BeltBumper", Size = Vector3.new(10, 2.4, 1.2), Position = belt.Position + Vector3.new(0, 0.9, dz * (BELT_LEN / 2 + 0.6)), Material = Enum.Material.SmoothPlastic, Color = dz < 0 and KERB_RED or KERB_WHITE, Parent = base })
+	end
+	-- owner sign over the belt
+	local ownerPos = belt.Position + Vector3.new(0, 9, 0)
+	local ownerBoard = part({ Name = "ConveyorSign", Size = Vector3.new(14, 3, 0.4), CFrame = CFrame.lookAt(ownerPos, ownerPos + Vector3.new(-side, 0, 0)), Color = Theme.Panel, CanCollide = false, Parent = base })
+	local _, ownerText = sign(ownerBoard, Enum.NormalId.Front, "PIT " .. index .. " CONVEYOR", Theme.Gold, 30)
+	ownerText.Name = "OwnerText"
+	for _, dz in { -6.6, 6.6 } do
+		part({ Name = "ConveyorSignPost", Size = Vector3.new(0.4, 8, 0.4), Position = belt.Position + Vector3.new(side * 4.6, 4, dz), Material = Enum.Material.Metal, Color = Color3.fromRGB(80, 80, 88), Parent = base })
 	end
 
 	return base
