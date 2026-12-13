@@ -87,6 +87,28 @@ local function tireStack(parent, pos, height)
 	end
 end
 
+-- Loose car parts for empty lots: 1 = tire stack, 2 = wheel, 3 = exhaust pipe
+local function lotProp(parent, cf, kind, rng)
+	if kind == 1 then
+		tireStack(parent, cf.Position, rng:NextInteger(2, 4))
+	elseif kind == 2 then
+		if Assets.place("Wheel", cf, parent) then
+			return
+		end
+		local flat = cf * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90))
+		part({ Name = "Tire", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 3.6, 3.6), CFrame = flat, Material = Enum.Material.Fabric, Color = Color3.fromRGB(20, 20, 22), Parent = parent })
+		part({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.5, 2.2, 2.2), CFrame = flat, Material = Enum.Material.Metal, Color = Color3.fromRGB(200, 204, 212), Parent = parent })
+	else
+		if Assets.place("ExhaustPipe", cf, parent) then
+			return
+		end
+		local pipe = cf * CFrame.new(0, 0.45, 0)
+		part({ Name = "Pipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 0.7, 0.7), CFrame = pipe, Material = Enum.Material.Metal, Color = Color3.fromRGB(170, 172, 178), Parent = parent })
+		part({ Name = "Muffler", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.6, 1.5, 1.5), CFrame = pipe * CFrame.new(-1, 0.35, 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(120, 122, 128), Parent = parent })
+		part({ Name = "Tip", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 1, 1), CFrame = pipe * CFrame.new(3.2, 0, 0), Material = Enum.Material.Metal, Color = Color3.fromRGB(230, 120, 40), Parent = parent })
+	end
+end
+
 local function floodlight(parent, pos, lookAt)
 	if Assets.place("FloodLight", CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)), parent) then
 		return
@@ -451,26 +473,22 @@ local function buildBase(index, side, z)
 	lt.TextTransparency = 0.15
 	lt.Parent = lotGui
 
-	-- Parked cars fill some stalls while the lot has no owner (only when car models exist)
-	local cars = Assets.variants("ParkedCars")
-	if #cars == 0 then
-		cars = Assets.variants("ParkedCar")
-	end
-	if #cars > 0 then
-		local parked = Instance.new("Folder")
-		parked.Name = "ParkedCars"
-		parked.Parent = base
-		local rng = Random.new(index * 7919)
-		local palette = { Color3.fromRGB(200, 30, 40), Color3.fromRGB(30, 90, 200), Color3.fromRGB(240, 240, 240), Color3.fromRGB(25, 25, 28), Color3.fromRGB(255, 190, 0), Color3.fromRGB(40, 160, 80), Color3.fromRGB(150, 150, 160) }
-		for u = zu0 + 4.5, zu1 - 4.5, 9 do
-			for _, v in { (6 + Placement.MaxZ) / 2, (Placement.MinZ - 6) / 2 } do
-				if rng:NextNumber() < 0.45 then
-					local foot = U(u, 1, v)
-					Assets.place("ParkedCar", CFrame.lookAt(foot, foot + Vector3.new(0, 0, math.sign(v))), parked, {
-						variant = cars[rng:NextInteger(1, #cars)],
-						color = palette[rng:NextInteger(1, #palette)],
-						fit = Vector3.new(4.6, 5, 10),
-					})
+	-- Car parts (tires, wheels, exhaust pipes) lie around the stalls while the lot has no owner.
+	-- Models in the LotProps folder are used when present, otherwise simple part props.
+	local props = Instance.new("Folder")
+	props.Name = "LotProps"
+	props.Parent = base
+	local custom = Assets.variants("LotProps")
+	local rng = Random.new(index * 7919)
+	for u = zu0 + 4.5, zu1 - 4.5, 9 do
+		for _, v in { (6 + Placement.MaxZ) / 2, (Placement.MinZ - 6) / 2 } do
+			if rng:NextNumber() < 0.3 then
+				local foot = U(u + rng:NextNumber(-2, 2), 1, v + rng:NextNumber(-3, 3))
+				local cf = CFrame.new(foot) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+				if #custom > 0 then
+					Assets.place("LotProps", cf, props, { variant = custom[rng:NextInteger(1, #custom)] })
+				else
+					lotProp(props, cf, rng:NextInteger(1, 3), rng)
 				end
 			end
 		end

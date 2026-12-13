@@ -257,10 +257,10 @@ function BaseService.requestRefresh(player)
 	refreshQueue[player] = true
 end
 
--- Decorative parked cars (from 3D assets) fill free lots; they leave when someone owns the lot
+-- Decorative car parts fill free lots; they leave when someone owns the lot
 local parkedCars = {}
 local function setParkedCars(base, visible)
-	local folder = parkedCars[base] or base:FindFirstChild("ParkedCars")
+	local folder = parkedCars[base] or base:FindFirstChild("LotProps")
 	if not folder then
 		return
 	end
