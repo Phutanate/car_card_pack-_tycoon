@@ -74,7 +74,7 @@ local function updateGhost()
 		ghost.CanQuery = false
 		ghost.CanTouch = false
 		ghost.Material = Enum.Material.Neon
-		ghost.Size = Vector3.new(5.6, 0.3, 6.6)
+		ghost.Size = Vector3.new(Placement.TileX, 0.3, Placement.TileZ)
 		ghost.Transparency = 0.5
 	end
 	local mouse = player:GetMouse()

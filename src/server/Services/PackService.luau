@@ -129,16 +129,16 @@ local function spawnFloorModel(player, slot, entry)
 		old:Destroy()
 	end
 	local pack = GameData.Packs[entry.pack]
-	local side = base:GetAttribute("Side")
 	-- The pack lies flat on its pad as a big card tile
 	local p = Instance.new("Part")
 	p.Name = "Pack" .. slot
 	p.Anchored = true
 	p.CanCollide = false
-	p.Size = Vector3.new(5.6, 0.3, 6.6)
+	-- portrait card lying in the stall (long side along Z); the top face GUI reads upright from the aisle
+	p.Size = Vector3.new(Placement.TileZ, 0.3, Placement.TileX)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Color = pack.color
-	p.CFrame = CFrame.lookAt(spot + Vector3.new(0, 0.2, 0), spot + Vector3.new(0, 0.2, 0) + Vector3.new(-side, 0, 0)) * CFrame.Angles(0, math.rad(90), 0)
+	p.CFrame = CFrame.new(spot + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.rad((entry.lz or 0) < 0 and -90 or 90), 0)
 	p:SetAttribute("LX", entry.lx)
 	p:SetAttribute("LZ", entry.lz)
 	p:SetAttribute("OwnerUserId", player.UserId)
@@ -148,38 +148,8 @@ local function spawnFloorModel(player, slot, entry)
 	p:SetAttribute("Duration", entry.duration or math.max(1, entry.readyAt - now()))
 	p:SetAttribute("Potions", entry.potions or 0)
 
-	-- card face on top
-	local face = Instance.new("SurfaceGui")
-	face.Face = Enum.NormalId.Top
-	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	face.PixelsPerStud = 30
-	face.LightInfluence = 0.3
-	face.Parent = p
-	local faceBg = Instance.new("Frame")
-	faceBg.Size = UDim2.fromScale(1, 1)
-	faceBg.BackgroundColor3 = pack.color
-	faceBg.BorderSizePixel = 0
-	faceBg.Parent = face
-	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(60, 60, 60))
-	grad.Rotation = 90
-	grad.Parent = faceBg
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 6
-	stroke.Color = pack.kind == "Diamond" and Theme.Cyan or pack.kind == "Gold" and Theme.Gold or Color3.new(1, 1, 1)
-	stroke.Parent = faceBg
-	local faceText = Instance.new("TextLabel")
-	faceText.BackgroundTransparency = 1
-	faceText.Size = UDim2.fromScale(0.9, 0.5)
-	faceText.Position = UDim2.fromScale(0.05, 0.25)
-	faceText.Font = Theme.Font
-	faceText.TextScaled = true
-	faceText.Text = "🏁\n" .. string.upper(pack.brand)
-	faceText.TextColor3 = Theme.White
-	local fs = Instance.new("UIStroke")
-	fs.Thickness = 3
-	fs.Parent = faceText
-	faceText.Parent = faceBg
+	-- card face on top: same flat pack face as on the conveyor (brand logo)
+	PackFace.apply(p, pack, { Enum.NormalId.Top })
 
 	-- floating name, countdown and progress bar
 	local bb = Instance.new("BillboardGui")
@@ -533,13 +503,15 @@ end
 function PackService.start()
 	DataService.onLoaded(function(player, session)
 		-- respawn persisted floor packs (they keep hatching while you're offline)
+		local kept = {}
 		for key, entry in session.data.floor do
 			if GameData.Packs[entry.pack] then
-				if not entry.lx or not Placement.inZone(entry.lx, entry.lz) then -- old saves / old zone: move to a free spot
-					entry.lx, entry.lz = nil, nil
-					entry.lx, entry.lz = Placement.findFree(placedSpots(session.data))
+				-- old saves / old zone / tiles that now overlap after a size change: move to a free spot
+				if not entry.lx or not Placement.isFree(entry.lx, entry.lz, kept) then
+					entry.lx, entry.lz = Placement.findFree(kept)
 					entry.lx, entry.lz = entry.lx or 0, entry.lz or 0
 				end
+				table.insert(kept, { entry.lx, entry.lz })
 				spawnFloorModel(player, tonumber(key), entry)
 			else
 				session.data.floor[key] = nil
