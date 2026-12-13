@@ -115,4 +115,23 @@ GameData.StartingCash = 300
 GameData.StartingPotions = 3
 GameData.BaseWalkSpeed = 16
 
+-- Fill image fields from ArtIds (2D card / pack art uploaded to Roblox)
+local ArtIds = require(script.Parent.ArtIds)
+for _, r in GameData.Rarities do
+	r.background = ArtIds.Background[r.id] or ""
+	r.frameImage = ArtIds.Frame[r.id] or ""
+end
+for _, m in GameData.Mutations do
+	m.background = ArtIds.MutationBackground[m.id] or ""
+end
+for _, b in GameData.Brands do
+	b.logo = ArtIds.BrandLogo[b.id] or ""
+end
+for _, car in GameData.Cars do
+	car.image = ArtIds.Car[car.id] or ""
+end
+for _, pack in GameData.PackList do
+	pack.image = GameData.BrandById[pack.brand].logo
+end
+
 return GameData

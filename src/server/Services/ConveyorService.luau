@@ -10,11 +10,11 @@ local GameData = require(Shared.GameData)
 local Format = require(Shared.Format)
 local Theme = require(Shared.Theme)
 local Net = require(Shared.Net)
+local PackFace = require(Shared.PackFace)
 
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
 local PackService = require(script.Parent.PackService)
-local Assets = require(script.Parent.Assets)
 
 local ConveyorService = {}
 
@@ -86,21 +86,17 @@ local function spawnPack(player, base)
 
 	local p = Instance.new("Part")
 	p.Name = "ConveyorPack"
-	p.Size = Vector3.new(3.2, 4.5, 0.8)
+	p.Size = Vector3.new(3.2, 4.5, 0.3)
 	p.Anchored = true
 	p.CanCollide = false
-	p.Material = Enum.Material.Neon
+	p.Material = Enum.Material.SmoothPlastic
 	p.Color = pack.color
 	p.CFrame = CFrame.lookAt(startPos, startPos + facing)
 	p:SetAttribute("OwnerUserId", player.UserId)
 	p:SetAttribute("PackId", packId)
 
-	-- 3D pack model if one exists (PackBox_Gold / PackBox_Diamond / PackBox), tinted with the brand colour
-	if pack.kind ~= "Standard" and Assets.has("PackBox_" .. pack.kind) then
-		Assets.dress(p, "PackBox_" .. pack.kind, { weld = true, fit = true, color = pack.color })
-	else
-		Assets.dress(p, "PackBox", { weld = true, fit = true, color = pack.color })
-	end
+	-- flat pack: brand colour with the brand logo printed on both faces
+	PackFace.apply(p, pack)
 
 	-- light beam showing rarity tier
 	local light = Instance.new("PointLight")

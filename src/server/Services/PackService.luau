@@ -10,6 +10,7 @@ local Formulas = require(Shared.Formulas)
 local Theme = require(Shared.Theme)
 local Placement = require(Shared.Placement)
 local Net = require(Shared.Net)
+local PackFace = require(Shared.PackFace)
 
 local DataService = require(script.Parent.DataService)
 local BaseService = require(script.Parent.BaseService)
@@ -300,29 +301,26 @@ local function makeHeldTool(pack, count)
 	handle.Material = Enum.Material.SmoothPlastic
 	handle.Color = pack.color
 	handle.Parent = tool
-	-- 3D pack model held upright in the hand (handle is a flat card; stand the model up along it)
-	local held = Vector3.new(2.4, 3.2, 1)
-	if Assets.has("PackBox") then
-		Assets.dress(handle, "PackBox", { weld = true, fit = held, color = pack.color, pivot = handle.CFrame * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -held.Y / 2, 0) })
-	end
-	for _, faceId in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
-		local g = Instance.new("SurfaceGui")
-		g.Face = faceId
-		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		g.PixelsPerStud = 50
-		g.LightInfluence = 0.2
-		g.Parent = handle
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromScale(1, 1)
-		t.BackgroundTransparency = 1
-		t.Font = Theme.Font
-		t.TextScaled = true
-		t.Text = "🏁 " .. string.upper(pack.brand) .. "\nx" .. count
-		t.TextColor3 = Theme.White
-		local s = Instance.new("UIStroke")
-		s.Thickness = 3
-		s.Parent = t
-		t.Parent = g
+	-- flat pack with the brand logo on both faces, plus how many you hold
+	PackFace.apply(handle, pack, { Enum.NormalId.Top, Enum.NormalId.Bottom })
+	for _, g in handle:GetChildren() do
+		if g:IsA("SurfaceGui") then
+			local t = Instance.new("TextLabel")
+			t.Name = "Count"
+			t.BackgroundTransparency = 1
+			t.AnchorPoint = Vector2.new(1, 0)
+			t.Position = UDim2.fromScale(0.97, 0.03)
+			t.Size = UDim2.fromScale(0.4, 0.14)
+			t.Font = Theme.Font
+			t.TextScaled = true
+			t.TextXAlignment = Enum.TextXAlignment.Right
+			t.Text = "x" .. count
+			t.TextColor3 = Theme.White
+			local s = Instance.new("UIStroke")
+			s.Thickness = 3
+			s.Parent = t
+			t.Parent = g:FindFirstChildWhichIsA("Frame")
+		end
 	end
 	return tool
 end

@@ -1,5 +1,6 @@
 --!nonstrict
 -- Modular 5-layer card (GDD section 2). Works inside ScreenGui and SurfaceGui.
+-- Image ids come from shared/ArtIds.luau (see docs/CARD_ART.md).
 --   ZIndex 1  Background   (by rarity / mutation)
 --   ZIndex 2  Car Subject  (transparent 3/4-view PNG, shared by every frame & grade)
 --   ZIndex 3  VFX Overlay  (shine / holo for high grades)
@@ -104,11 +105,17 @@ function CardRenderer.create(opts)
 	bg.ScaleType = Enum.ScaleType.Crop
 	local bgImage = (mutationId ~= "Normal" and mutation.background ~= "" and mutation.background) or rarity.background
 	bg.Image = bgImage or ""
-	local colors = MUTATION_BG[mutationId] or BACKGROUNDS[car.rarity]
-	if locked then
-		colors = { Color3.fromRGB(30, 30, 36), Color3.fromRGB(12, 12, 16) }
+	if bg.Image ~= "" then
+		-- real art: show it as-is (darkened for locked cards)
+		bg.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+		bg.ImageColor3 = locked and Color3.fromRGB(60, 60, 70) or Color3.new(1, 1, 1)
+	else
+		local colors = MUTATION_BG[mutationId] or BACKGROUNDS[car.rarity]
+		if locked then
+			colors = { Color3.fromRGB(30, 30, 36), Color3.fromRGB(12, 12, 16) }
+		end
+		gradient(bg, colors[1], colors[2], 90)
 	end
-	gradient(bg, colors[1], colors[2], 90)
 	corner(bg)
 	bg.Parent = root
 
@@ -167,15 +174,27 @@ function CardRenderer.create(opts)
 		vfx.Parent = root
 	end
 
-	-- 4. Rarity frame
+	-- 4. Rarity frame: the frame PNG (transparent window) when uploaded, otherwise a coloured border
+	if rarity.frameImage ~= "" then
+		local frameImg = Instance.new("ImageLabel")
+		frameImg.Name = "L4_Frame"
+		frameImg.Size = UDim2.fromScale(1, 1)
+		frameImg.BackgroundTransparency = 1
+		frameImg.ScaleType = Enum.ScaleType.Stretch
+		frameImg.Image = rarity.frameImage
+		frameImg.ImageColor3 = locked and Color3.fromRGB(90, 90, 100) or Color3.new(1, 1, 1)
+		frameImg.ZIndex = 4
+		frameImg.Parent = root
+	end
 	local frame = Instance.new("Frame")
-	frame.Name = "L4_Frame"
+	frame.Name = rarity.frameImage ~= "" and "L4_FrameStroke" or "L4_Frame"
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundTransparency = 1
 	frame.ZIndex = 4
 	corner(frame)
 	local fs = stroke(frame, locked and Color3.fromRGB(60, 60, 70) or rarity.color, 3)
 	fs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	fs.Enabled = rarity.frameImage == ""
 	if not locked and car.rarity == "Mythic" then
 		local g = Instance.new("UIGradient")
 		g.Color = ColorSequence.new({
